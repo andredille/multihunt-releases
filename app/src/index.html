@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>MultiHunt</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="side-head">
+      <span class="logo"><img src="icon.png" alt="" class="logo-icon"> MultiHunt</span>
+      <button id="btnCollapse" title="Recolher barra lateral">⟨</button>
+    </div>
+    <div class="side-actions">
+      <button id="btnAddAccount" class="primary" title="Nova conta (Ctrl+T)">+ Conta</button>
+      <button id="btnAddGroup" title="Novo grupo">+ Grupo</button>
+    </div>
+    <div id="tabList"></div>
+    <div id="sideInfo"></div>
+    <div id="planBox" class="plan-box"></div>
+    <div class="side-foot">
+      <button id="btnExport" title="Exportar organização (sem senhas)">Exportar</button>
+      <button id="btnImport" title="Importar organização">Importar</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </aside>
+
+  <main>
+    <div id="toolbar">
+      <button id="btnReload" title="Recarregar a conta (F5)">⟳</button>
+      <button id="btnHome" title="Voltar para a página inicial do jogo nesta conta">⌂</button>
+      <span id="setLabel" class="hint" title="Set recomendado para esta conta"></span>
+      <button id="btnZoomOut" title="Diminuir zoom (Ctrl+-)">−</button>
+      <span id="zoomLabel">100%</span>
+      <button id="btnZoomIn" title="Aumentar zoom (Ctrl+=)">+</button>
+      <span class="sep"></span>
+      <div class="seg" id="viewMode">
+        <button data-mode="tabs" title="Uma conta por vez">Abas</button>
+        <button data-mode="grid" title="Várias contas lado a lado (Ctrl+G)">Grade</button>
+        <button data-mode="quad" title="4 contas em 2×2">2×2</button>
+        <button data-mode="pip1" title="Uma conta grande e uma miniatura (Ctrl+P alterna os modos)">1+1</button>
+        <button data-mode="pip3" title="Uma conta grande e 3 miniaturas na lateral esquerda; clique numa miniatura para trazê-la ao foco">1+3</button>
+        <button data-mode="pip" title="Conta em foco grande e todas as outras em miniatura no canto">Miniaturas</button>
+      </div>
+      <select id="gridScope" title="Quais contas aparecem na grade">
+        <option value="group">Grupo atual</option>
+        <option value="all">Todas</option>
+        <option value="pick">Escolhidas…</option>
+      </select>
+      <button id="btnClean" class="tool-btn" title="Tela limpa: na grade e nas miniaturas mostra só a tela do jogo, sem barras, magias e janelas">🧹</button>
+      <select id="pipSize" title="Tamanho das miniaturas">
+        <option value="s">Miniatura P</option>
+        <option value="m">Miniatura M</option>
+        <option value="l">Miniatura G</option>
+      </select>
+      <select id="gridCols" title="Colunas da grade">
+        <option value="0">Auto</option>
+        <option value="1">1 col</option>
+        <option value="2">2 col</option>
+        <option value="3">3 col</option>
+        <option value="4">4 col</option>
+      </select>
+      <span class="sep"></span>
+      <button id="btnToolHunt" class="tool-btn" title="Fraquezas, set de caçada e grupo">⚔<span class="lbl"> Caçada</span></button>
+      <button id="btnToolAuction" class="tool-btn" title="Monitor de preços do leilão">💰<span class="lbl"> Leilão</span></button>
+      <button id="btnToolChars" class="tool-btn" title="Resumo de cada conta: stamina, ganhos, equipamento, bestiary e bosses">👤<span class="lbl"> Contas</span></button>
+      <button id="btnToolAlerts" class="tool-btn" title="Central de alertas (Ctrl+Shift+A)">🔔</button>
+      <span class="sep"></span>
+      <button id="btnMute" class="tool-btn" title="Silenciar esta conta (Ctrl+M)">🔊</button>
+      <button id="btnFocusAudio" class="tool-btn" title="Som só da conta em foco (Ctrl+Shift+M)">🎧</button>
+      <button id="btnLite" class="tool-btn" title="Modo leve: menos animações e leituras nas contas fora de foco (Ctrl+Shift+L)">🍃</button>
+      <button id="btnHelp" class="tool-btn" title="Atalhos, opções e tutorial (F1)">?</button>
+    </div>
+    <div id="views"></div>
+    <div id="empty" hidden>
+      <h2>Nenhuma conta ainda</h2>
+      <p>Crie uma conta para começar. Cada conta tem cookies e login separados.</p>
+      <button class="primary" id="btnEmptyAdd">+ Adicionar conta</button>
+    </div>
+  </main>
+
+  <aside id="tools" hidden>
+    <div class="tools-head">
+      <span id="toolsTitle">Ferramentas</span>
+      <button id="btnToolsClose" title="Fechar painel">✕</button>
+    </div>
+    <div id="toolsBody"></div>
+  </aside>
+
+  <div id="ctxMenu" class="menu" hidden></div>
+  <div id="tour" hidden><div class="tour-hole"></div><div class="tour-box"><div class="tour-step"></div><h4></h4><p></p>
+    <div class="tour-actions"><button type="button" data-tour="skip">Pular</button><span class="grow"></span><button type="button" data-tour="prev">Voltar</button><button type="button" class="primary" data-tour="next">Próximo</button></div></div></div>
+
+  <div id="gate" hidden>
+    <div class="gate-box">
+      <div class="gate-logo"><img src="icon.png" alt=""> <span>Multi<b>Hunt</b></span></div>
+      <div class="gate-tabs">
+        <button type="button" data-gate="login" class="on">Entrar</button>
+        <button type="button" data-gate="signup">Criar conta grátis</button>
+      </div>
+      <p id="gateMsg" class="gate-msg" hidden></p>
+      <form id="gateLogin" class="gate-form">
+        <label>E-mail</label><input name="email" type="email" autocomplete="email" required>
+        <label>Senha</label><input name="password" type="password" autocomplete="current-password" required>
+        <button type="submit" class="primary">Entrar</button>
+        <a href="#" id="gateForgot" class="gate-link">Esqueci a senha</a>
+      </form>
+      <form id="gateSignup" class="gate-form" hidden>
+        <label>Nome (opcional)</label><input name="name" maxlength="60" autocomplete="nickname">
+        <label>E-mail</label><input name="email" type="email" autocomplete="email" required>
+        <label>Senha (mínimo 8 caracteres, não use a senha do jogo)</label><input name="password" type="password" minlength="8" autocomplete="new-password" required>
+        <label>Código de indicação (opcional)</label><input name="ref" maxlength="12" autocomplete="off" placeholder="ex.: 00A3A719">
+        <label class="gate-check"><input type="checkbox" name="accept" required> Aceito os <a href="#" data-site="/termos">Termos de uso</a> e a <a href="#" data-site="/privacidade">Política de privacidade</a></label>
+        <button type="submit" class="primary">Criar conta</button>
+      </form>
+      <p class="gate-foot">É preciso ter uma conta MultiHunt (gratuita ou registrada) para usar o aplicativo.<br>Gratuito: 2 contas do jogo em abas. Registrado: até 10 contas, grade, miniaturas e todos os painéis.<br><b>Conta nova ganha 3 dias do Registrado completo, grátis.</b></p>
+      <p class="gate-ver" id="gateVer"></p>
+    </div>
+  </div>
+
+  <div id="modal" class="modal" hidden>
+    <form id="modalForm" class="modal-box">
+      <h3 id="modalTitle"></h3>
+      <div id="modalBody"></div>
+      <div class="modal-actions">
+        <button type="button" id="modalCancel">Cancelar</button>
+        <button type="submit" class="primary" id="modalOk">OK</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="gamestart.js"></script>
+  <script src="gate.js"></script>
+  <script src="app.js"></script>
+  <script src="tools.js"></script>
+  <script src="chars.js"></script>
+  <script src="backup.js"></script>
+  <script src="extras.js"></script>
+  <script src="drops.js"></script>
+  <script src="telegram.js"></script>
+  <script src="tour.js"></script>
+</body>
+</html>

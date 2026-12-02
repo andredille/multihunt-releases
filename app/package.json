@@ -1,0 +1,74 @@
+{
+  "name": "multihunt",
+  "productName": "MultiHunt",
+  "version": "1.2.1",
+  "description": "MultiHunt: várias contas do Huntera numa janela, com caçada, leilão, stamina, bosses e alertas.",
+  "main": "src/boot.js",
+  "author": "MultiHunt",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable",
+    "dist:zip": "electron-builder --win zip",
+    "dist:installer": "electron-builder --win nsis",
+    "bundle": "node scripts/bundle.js",
+    "dist:mac": "electron-builder --mac dmg --universal"
+  },
+  "devDependencies": {
+    "@electron/fuses": "^1.8.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "br.multihunt.app",
+    "productName": "MultiHunt",
+    "files": [
+      "src/**/*"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "MultiHunt-Instalador.exe",
+      "shortcutName": "MultiHunt"
+    },
+    "portable": {
+      "artifactName": "MultiHunt.exe"
+    },
+    "afterPack": "scripts/fuses.js",
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.icns",
+      "category": "public.app-category.games",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "MultiHunt-Mac.${ext}",
+      "extendInfo": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false
+        },
+        "LSApplicationCategoryType": "public.app-category.games"
+      }
+    },
+    "dmg": {
+      "title": "MultiHunt",
+      "artifactName": "MultiHunt-Mac.dmg"
+    }
+  }
+}

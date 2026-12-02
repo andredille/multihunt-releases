@@ -1,0 +1,76 @@
+# Publica o app para Mac: o que for enviado ao ramo "upload-mac" é compilado num Mac do GitHub
+# (macOS, universal: Apple Silicon e Intel) e vira a Release "mac-vX.Y.Z" com o MultiHunt-Mac.dmg.
+# O ramo "upload-mac" precisa ter:
+#   VERSION     ex.: 1.2.26 (versão do app, src/version.json)
+#   NOTES.md    novidades
+#   app/        package.json, package-lock.json, src/, build/, scripts/fuses.js
+#   .github/workflows/mac.yml (cópia deste arquivo)
+# Sem certificado da Apple: o app sai com assinatura "ad-hoc" (abre depois de liberar em Privacidade e Segurança).
+# Segredo do repositório: RELEASE_HOOK_SECRET (o mesmo do Lovable Cloud), para avisar o site.
+name: Publicar Mac
+on:
+  push:
+    branches: ['upload-mac*']
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-13
+    env:
+      SITE: https://multihunt.lovable.app
+      HOOK_SECRET: ${{ secrets.RELEASE_HOOK_SECRET }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Compilar
+        working-directory: app
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx electron-builder --mac dmg --universal --publish never
+          ls -la dist
+      - name: Conferir o app
+        working-directory: app
+        run: |
+          set -euo pipefail
+          APP=$(find dist -maxdepth 2 -name 'MultiHunt.app' | head -1)
+          echo "App: $APP"
+          lipo -archs "$APP/Contents/MacOS/MultiHunt"
+          codesign -dv "$APP" 2>&1 | head -5 || true
+          codesign --verify --deep --strict "$APP" && echo "assinatura ad-hoc ok"
+      - name: Criar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < VERSION)
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION inválida: $VER"; exit 1; }
+          mkdir -p out && cp app/dist/MultiHunt-Mac.dmg out/
+          (cd out && shasum -a 256 * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release delete "mac-v$VER" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "mac-v$VER" out/* --repo "$GITHUB_REPOSITORY" --target main \
+            --title "MultiHunt para Mac $VER" --notes-file NOTES.md --latest=false
+      - name: Avisar o site
+        run: |
+          set -uo pipefail
+          [ -n "${HOOK_SECRET}" ] || { echo "sem RELEASE_HOOK_SECRET"; exit 0; }
+          VER=$(tr -d '[:space:]' < VERSION)
+          F=out/MultiHunt-Mac.dmg
+          jq -n --arg v "$VER" --rawfile notes NOTES.md \
+            --arg u "https://github.com/$GITHUB_REPOSITORY/releases/download/mac-v$VER/MultiHunt-Mac.dmg" \
+            --arg s "$(shasum -a 256 "$F" | cut -d' ' -f1)" --argjson z "$(stat -f%z "$F")" \
+            '{platform:"mac", version:$v, notes:$notes, dmgUrl:$u, dmgSha256:$s, dmgSize:$z}' > payload.json
+          curl -fsS -X POST "$SITE/api/webhooks/release" -H "authorization: Bearer ${HOOK_SECRET}" -H "content-type: application/json" --data @payload.json \
+            || echo "O site ainda não aceita a versão Mac (publique o PR do site); o download continua na Release."
+      - name: Apagar ramo de envio
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/${{ github.ref_name }}" || true
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/upload-mac" || true
