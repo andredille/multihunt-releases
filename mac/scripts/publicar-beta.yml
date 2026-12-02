@@ -1,0 +1,43 @@
+name: Publicar Windows BETA
+on:
+  push:
+    branches: [upload-beta-windows]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: upload-beta-windows
+      - name: Conferir arquivos e criar manifesto
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < VERSION)
+          SHELL_VER=$(tr -d '[:space:]' < SHELL_VERSION)
+          MIN=$(tr -d '[:space:]' < MIN_SHELL)
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test -f files/MultiHunt-BETA.exe
+          test -f "files/MultiHunt-$VER.bundle.json"
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/windows-v$VER"
+          jq -n --arg v "$VER" --arg sv "$SHELL_VER" --arg ms "$MIN" --rawfile notes NOTES.md \
+            --arg bu "$BASE/MultiHunt-$VER.bundle.json" \
+            --arg bs "$(sha256sum "files/MultiHunt-$VER.bundle.json" | cut -d' ' -f1)" \
+            --arg eu "$BASE/MultiHunt-BETA.exe" \
+            --arg es "$(sha256sum files/MultiHunt-BETA.exe | cut -d' ' -f1)" \
+            '{channel:"beta",platform:"windows",version:$v,shellVersion:$sv,minShell:$ms,notes:$notes,bundleUrl:$bu,bundleSha256:$bs,exeUrl:$eu,exeSha256:$es}' > files/manifest.json
+          (cd files && sha256sum MultiHunt-BETA.exe "MultiHunt-$VER.bundle.json" manifest.json > SHA256SUMS.txt)
+      - name: Criar release de teste
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < VERSION)
+          gh release create "windows-v$VER" files/* --repo "$GITHUB_REPOSITORY" --target main \
+            --title "MultiHunt BETA Windows $VER" --notes-file NOTES.md --prerelease --latest=false
+      - name: Limpar ramo de envio
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/upload-beta-windows" || true

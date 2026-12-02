@@ -1,0 +1,66 @@
+{
+  "name": "multihunt",
+  "productName": "MultiHunt",
+  "version": "1.2.2",
+  "description": "MultiHunt: v\u00e1rias contas do Huntera numa janela, com ca\u00e7ada, leil\u00e3o, stamina, bosses e alertas.",
+  "main": "src/boot.js",
+  "author": "MultiHunt",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test:autohunt": "node --test test/autohunt.test.js test/autohunt-page.test.js test/autohunt-report.test.js test/autohunt-planner.test.js test/autohunt-command.test.js test/autohunt-inventory.test.js test/autohunt-profile.test.js test/status-catalog-sync.test.js",
+    "probe:hunt": "node test/hunt-dom-readonly.cjs",
+    "dist": "electron-builder --win portable",
+    "dist:zip": "electron-builder --win zip",
+    "dist:installer": "electron-builder --win nsis",
+    "dist:linux": "electron-builder --linux zip --x64",
+    "dist:linux:appimage": "electron-builder --linux AppImage --x64",
+    "dist:mac": "electron-builder --mac dmg zip --x64 --arm64",
+    "bundle": "node scripts/bundle.js"
+  },
+  "devDependencies": {
+    "@electron/fuses": "^1.8.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "br.multihunt",
+    "productName": "MultiHunt",
+    "files": [
+      "src/**/*"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "linux": {
+      "target": ["zip"],
+      "category": "Game",
+      "icon": "build/icon.png",
+      "artifactName": "MultiHunt-Linux-${arch}.zip"
+    },
+    "mac": {
+      "target": ["dmg", "zip"],
+      "category": "public.app-category.games",
+      "artifactName": "MultiHunt-Mac-${arch}.zip"
+    },
+    "dmg": {
+      "artifactName": "MultiHunt-Mac-${arch}.dmg"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "MultiHunt-Instalador.exe",
+      "shortcutName": "MultiHunt"
+    },
+    "portable": {
+      "artifactName": "MultiHunt.exe"
+    },
+    "afterPack": "scripts/fuses.js"
+  }
+}

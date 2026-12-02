@@ -1,0 +1,47 @@
+name: Validar Mac sem publicar
+on:
+  push:
+    branches: [preflight-mac]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mac/package-lock.json
+      - name: Compilar Intel e Apple Silicon
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        working-directory: mac
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run bundle
+          npm run dist:mac
+          test -f dist/MultiHunt-Mac-x64.zip
+          test -f dist/MultiHunt-Mac-arm64.zip
+          test -f dist/MultiHunt-Mac-x64.dmg
+          test -f dist/MultiHunt-Mac-arm64.dmg
+          test -f dist/MultiHunt-1.2.27.bundle.json
+      - name: Comparar identidade com o Mac 1.2.26
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o "$RUNNER_TEMP/old.dmg" 'https://github.com/andredille/multihunt-releases/releases/download/mac-v1.2.26/MultiHunt-Mac-arm64.dmg'
+          mkdir -p "$RUNNER_TEMP/old-mount"
+          hdiutil attach "$RUNNER_TEMP/old.dmg" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/old-mount"
+          trap 'hdiutil detach "$RUNNER_TEMP/old-mount" || true' EXIT
+          OLD_APP=$(find "$RUNNER_TEMP/old-mount" -maxdepth 1 -name '*.app' -print -quit)
+          NEW_APP=$(find mac/dist -name 'MultiHunt.app' -type d -print -quit)
+          test -n "$OLD_APP"
+          test -n "$NEW_APP"
+          OLD_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$OLD_APP/Contents/Info.plist")
+          NEW_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$NEW_APP/Contents/Info.plist")
+          echo "Identificador anterior: $OLD_ID"
+          echo "Identificador novo: $NEW_ID"
+          test "$OLD_ID" = "$NEW_ID"
+          ! grep -Ril 'MultiHunt BETA' mac/src
