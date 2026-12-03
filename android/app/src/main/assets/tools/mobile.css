@@ -1,0 +1,59 @@
+/* Ajustes dos painéis do Windows para a tela do celular. */
+html, body { font-size: 14px; overflow: hidden; height: 100%; }
+body { display: block; background: var(--panel); -webkit-tap-highlight-color: transparent; }
+#tools { width: 100%; height: 100%; border: 0; display: flex; flex-direction: column; }
+#tools[hidden] { display: none; }
+.tools-head { padding: 6px 8px; gap: 6px; position: sticky; top: 0; background: var(--panel); z-index: 5; }
+.m-tabs { display: flex; gap: 4px; flex: 1; overflow-x: auto; }
+.m-tabs .tool-btn { padding: 7px 10px; white-space: nowrap; }
+.m-tabs .tool-btn.on { background: var(--accent); color: #1b1300; border-color: var(--accent); }
+body.tools-open .tool-btn .lbl { display: inline; }
+#toolsScroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 40px; }
+#toolsBody { overflow: visible; padding: 8px 10px 30px; }
+#sideInfo { padding: 6px 10px 0; }
+#sideInfo:empty { display: none; }
+button, select, input { min-height: 34px; }
+input, select { max-width: 100%; }
+table { max-width: 100%; }
+.card, .tool-card { overflow-x: auto; }
+.modal-box { width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow-y: auto; }
+.menu div { padding: 10px 12px; }
+input[type=checkbox], input[type=radio] { min-height: 0; }
+
+.auto-hunt-bar { display:flex; align-items:center; gap:8px; padding:5px 8px; border-bottom:1px solid var(--line); }
+.auto-hunt-bar span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; }
+.auto-hunt-box { width: min(720px, calc(100vw - 40px)); max-height: 86vh; overflow: auto; }
+.auto-hunt-box #ahProfile { flex: 1 1 260px; width: auto; min-width: 0; }
+.auto-hunt-box #ahAddProfile, .auto-hunt-box #ahDeleteProfile { flex: 0 0 auto; }
+.auto-hunt-box.has-report { display: flex; flex-direction: column; }
+.auto-hunt-box.has-report > h3 { order: -2; }
+.auto-hunt-box.has-report > .auto-hunt-message, .auto-hunt-box.has-report > .auto-hunt-report { order: -1; }
+.auto-hunt-followers { max-height: 140px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
+.auto-hunt-followers label { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: var(--text); font-size: 13px; }
+.auto-hunt-followers input { width: auto; }
+.auto-hunt-check { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.auto-hunt-check input { width: auto; margin: 0; }
+#ahBestProgress { margin-top: 6px; }
+.auto-hunt-characters { display: grid; gap: 8px; }
+.auto-hunt-char-row { display: grid; grid-template-columns: minmax(110px, 1fr) repeat(2, minmax(135px, 1fr)); gap: 8px; align-items: end; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.auto-hunt-char-row strong { font-size: 12px; padding-bottom: 9px; }
+.auto-hunt-char-row label { margin: 0; font-size: 11px; }
+.auto-hunt-char-row select { width: 100%; margin-top: 4px; }
+@media (max-width: 630px) { .auto-hunt-char-row { grid-template-columns: 1fr; } }
+.auto-hunt-message { margin-top: 12px; min-height: 34px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
+.auto-hunt-report { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.auto-hunt-report h4 { margin: 10px 0 6px; }
+.auto-hunt-report-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.auto-hunt-timers, .auto-hunt-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 8px; }
+.auto-hunt-stat, .auto-hunt-person { background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 9px; font-size: 12px; }
+.auto-hunt-stat span, .auto-hunt-person small { color: var(--muted); display: block; }
+.auto-hunt-stat strong { font-size: 18px; display: block; margin-top: 3px; }
+.auto-hunt-person h5 { margin: 0 0 6px; font-size: 14px; }
+.auto-hunt-person p { margin: 3px 0; }
+.auto-hunt-timeline { max-height: 170px; overflow: auto; font-size: 12px; }
+.auto-hunt-event { border-bottom: 1px solid var(--line); padding: 5px 1px; }
+.auto-hunt-event time { color: var(--muted); margin-right: 7px; }
+
+.auto-hunt-box { width:calc(100vw - 18px); max-height:calc(100vh - 20px); }
+.auto-hunt-box .row { flex-wrap:wrap; }
+

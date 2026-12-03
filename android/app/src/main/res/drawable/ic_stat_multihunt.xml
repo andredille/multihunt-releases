@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone da notificação (monocromático): controle de video game -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:scaleX="0.105" android:scaleY="0.105" android:translateX="1.1" android:translateY="3.4">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+            android:pathData="M50 22 Q100 30 150 22 C175 22 190 40 196 70 C202 100 206 130 186 136 C170 141 160 122 148 106 C136 93 64 93 52 106 C40 122 30 141 14 136 C-6 130 -2 100 4 70 C10 40 25 22 50 22 Z M43,54 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0 M116,80 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0 M142,39 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 M155,52 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 M129,52 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 M142,65 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 M67,74h9v-9h8v9h9v8h-9v9h-8v-9h-9z" />
+    </group>
+</vector>

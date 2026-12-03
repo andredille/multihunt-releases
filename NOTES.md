@@ -1,0 +1,1 @@
+MultiHunt 1.2.27: planos Prata e Gold; Auto Hunt no Gold com caçada solo ou em party, perfis por personagem, relatórios e sincronização com o painel. Aplicativo de produção sem marca BETA.

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' blob:">
+  <title>MultiHunt</title>
+  <link rel="stylesheet" href="shared/styles.css">
+  <link rel="stylesheet" href="mobile.css">
+</head>
+<body>
+  <aside id="tools" hidden>
+    <div class="tools-head">
+      <div class="m-tabs">
+        <button id="btnToolChars" class="tool-btn">👤<span class="lbl"> Contas</span></button>
+        <button id="btnToolHunt" class="tool-btn">⚔<span class="lbl"> Caçada</span></button>
+        <button id="btnToolAuction" class="tool-btn">💰<span class="lbl"> Leilão</span></button>
+        <button id="btnToolAlerts" class="tool-btn">🔔</button>
+      </div>
+      <span id="toolsTitle" hidden>Ferramentas</span>
+      <button id="btnToolsClose" title="Fechar">✕</button>
+    </div>
+    <div id="autoHuntBar" class="auto-hunt-bar">
+      <button id="autoHuntToggle" type="button" class="primary">Auto Hunt</button>
+      <span id="autoHuntStatus" role="status">Desativado</span>
+    </div>
+    <div id="toolsScroll">
+      <div id="sideInfo"></div>
+      <div id="toolsBody"></div>
+    </div>
+  </aside>
+
+  <div id="ctxMenu" class="menu" hidden></div>
+  <div id="modal" class="modal" hidden>
+    <form id="modalForm" class="modal-box">
+      <h3 id="modalTitle"></h3>
+      <div id="modalBody"></div>
+      <div class="modal-actions">
+        <button type="button" id="modalCancel">Cancelar</button>
+        <button type="submit" class="primary" id="modalOk">OK</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="autoHuntPanel" class="modal" hidden>
+    <div class="modal-box auto-hunt-box">
+      <h3>Auto Hunt</h3>
+      <p class="hint">Crie uma configuração para cada caçada solo ou party. Configurações sem contas repetidas funcionam ao mesmo tempo.</p>
+      <label for="ahProfile">Configuração</label><div class="row"><select id="ahProfile"></select><button id="ahAddProfile" type="button">Nova</button><button id="ahDeleteProfile" type="button">Excluir</button></div>
+      <label for="ahProfileName">Nome</label><input id="ahProfileName" maxlength="48" placeholder="Ex.: Party principal">
+      <label for="ahMode">Modo</label><select id="ahMode"><option value="solo">Solo</option><option value="party">Party (2 ou mais contas)</option></select>
+      <label>Contas desta configuração</label><div id="ahAccounts" class="auto-hunt-followers"></div>
+      <label for="ahLeader">Conta líder</label><select id="ahLeader"></select>
+      <div class="row"><button id="ahRefresh" type="button">Atualizar caçadas</button><span id="ahCatalogCount" class="hint"></span></div>
+      <label for="ahHunt">Caçada</label><select id="ahHunt"></select>
+      <label for="ahTier">Intensidade</label><select id="ahTier"></select>
+      <label for="ahGoal">Objetivo da caçada</label><select id="ahGoal"><option value="normal">Caçada contínua</option><option value="bestiary">Bestiário: primeira fase e pelo menos 2.500 abates por monstro</option></select>
+      <div id="ahBestRow" hidden><label>Caçadas do bestiário (na ordem do catálogo)</label><div id="ahBestHunts" class="auto-hunt-followers"></div><small class="hint">A próxima caçada começa após o fim da sessão atual, quando todos os personagens alcançarem a meta de cada monstro.</small></div>
+      <label class="auto-hunt-check"><input id="ahTuneAttacks" type="checkbox"> Ajustar ataques conforme a fraqueza dos monstros</label>
+      <small class="hint">Preserva os slots 1 a 6. Nos demais, troca apenas magias e runas de ataque reconhecidas; mantém as condições de cada slot.</small>
+      <label class="auto-hunt-check"><input id="ahAutoDispatch" type="checkbox" checked> Despachar loot automaticamente</label>
+      <small class="hint">Tenta despachar a cada 62 min na conta Free ou 32 min na Premium. Se nada estiver marcado, marca para venda os itens aceitos pela loja e preserva destinos de depot e guild já configurados.</small>
+      <label id="ahFollowersLabel">Seguidores nesta party</label><div id="ahFollowers" class="auto-hunt-followers"></div>
+      <label>Personagens por conta</label><div id="ahCharacters" class="auto-hunt-characters"></div>
+      <div class="row"><button id="ahRefreshCharacters" type="button">Ler personagens das contas</button><span id="ahCharacterCount" class="hint"></span></div>
+      <label for="ahAltHunt">Caçada dos personagens alternativos</label><select id="ahAltHunt"></select>
+      <label for="ahAltTier">Intensidade dos alternativos</label><select id="ahAltTier"></select>
+      <label for="ahAfterStamina">Quando não houver stamina para outra caçada (até 12 h por personagem)</label>
+      <select id="ahAfterStamina"><option value="pause">Pausar</option><option value="train">Treinar online</option><option value="rotate">Alternar para os outros personagens desta configuração</option><option value="wait">Aguardar recuperação da stamina</option></select>
+      <div id="ahTrainingRow" hidden><label for="ahTrainingSkill">Skill do treino online</label><select id="ahTrainingSkill"><option value="auto">Detectar pela arma equipada</option><option value="axe">Axe</option><option value="sword">Sword</option><option value="club">Club</option><option value="distance">Distance</option><option value="magic">Magic</option><option value="shielding">Shielding</option><option value="fist">Fist</option></select><small class="hint">Se a arma não puder ser identificada, escolha a skill manualmente antes de iniciar.</small></div>
+      <div id="ahNextAccountRow" hidden><label for="ahNextAccount">Próxima conta/personagem</label><select id="ahNextAccount"></select></div>
+      <div id="ahProfilesStatus" class="hint"></div>
+      <label for="ahRunView">Resumo da conta</label><select id="ahRunView"></select>
+      <div id="ahMembership" class="hint"></div>
+      <div id="ahBestProgress" class="hint"></div>
+      <div id="ahMessage" class="auto-hunt-message" role="status"></div>
+      <section class="auto-hunt-report" aria-label="Resumo do Auto Hunt">
+        <div class="auto-hunt-report-head"><h4>Acompanhamento</h4><button id="ahExport" type="button">Exportar resumo</button></div>
+        <div id="ahTimers" class="auto-hunt-timers"></div>
+        <div id="ahPeople" class="auto-hunt-people"></div>
+        <h4>Ocorrências</h4><div id="ahTimeline" class="auto-hunt-timeline"></div>
+      </section>
+      <div class="modal-actions">
+        <button type="button" id="ahClose">Fechar</button>
+        <button type="button" id="ahStop">Parar</button>
+        <button type="button" id="ahStart" class="primary">Iniciar Auto Hunt</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="shim.js"></script>
+  <script src="shared/autohunt-engine.js"></script>
+  <script src="shared/autohunt-report.js"></script>
+  <script src="shared/autohunt-planner.js"></script>
+  <script src="shared/autohunt-inventory.js"></script>
+  <script src="shared/autohunt-profile.js"></script>
+  <script src="shared/autohunt-page.js"></script>
+  <script src="shared/autohunt-command.js"></script>
+  <script src="shared/autohunt-controller-v2.js"></script>
+  <script src="shared/tools.js"></script>
+  <script src="shared/status-catalog-sync.js"></script>
+  <script src="shared/chars.js"></script>
+  <script src="shared/extras.js"></script>
+  <script src="shared/drops.js"></script>
+  <script src="shared/telegram.js"></script>
+</body>
+</html>
