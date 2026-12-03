@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>MultiHunt</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="side-head">
+      <span class="logo"><img src="icon.png" alt="" class="logo-icon"> MultiHunt</span>
+      <button id="btnCollapse" title="Recolher barra lateral">⟨</button>
+    </div>
+    <div class="side-actions">
+      <button id="btnAddAccount" class="primary" title="Nova conta (Ctrl+T)">+ Conta</button>
+      <button id="btnAddGroup" title="Novo grupo">+ Grupo</button>
+    </div>
+    <div id="tabList"></div>
+    <div id="sideInfo"></div>
+    <div id="planBox" class="plan-box"></div>
+    <div class="side-foot">
+      <button id="btnExport" title="Exportar organização (sem senhas)">Exportar</button>
+      <button id="btnImport" title="Importar organização">Importar</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </aside>
+
+  <main>
+    <div id="toolbar">
+      <button id="huntDiagToggle">Iniciar diagnóstico</button>
+      <button id="huntDiagExport" disabled>Exportar log</button>
+      <button id="autoHuntToggle">Auto Hunt</button><span id="autoHuntStatus" style="font-size:11px;max-width:310px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      <button id="btnReload" title="Recarregar a conta (F5)">⟳</button>
+      <button id="btnHome" title="Voltar para a página inicial do jogo nesta conta">⌂</button>
+      <span id="setLabel" class="hint" title="Set recomendado para esta conta"></span>
+      <button id="btnZoomOut" title="Diminuir zoom (Ctrl+-)">−</button>
+      <span id="zoomLabel">100%</span>
+      <button id="btnZoomIn" title="Aumentar zoom (Ctrl+=)">+</button>
+      <span class="sep"></span>
+      <div class="seg" id="viewMode">
+        <button data-mode="tabs" title="Uma conta por vez">Abas</button>
+        <button data-mode="grid" title="Várias contas lado a lado (Ctrl+G)">Grade</button>
+        <button data-mode="quad" title="4 contas em 2×2">2×2</button>
+        <button data-mode="pip1" title="Uma conta grande e uma miniatura (Ctrl+P alterna os modos)">1+1</button>
+        <button data-mode="pip3" title="Uma conta grande e 3 miniaturas na lateral esquerda; clique numa miniatura para trazê-la ao foco">1+3</button>
+        <button data-mode="pip" title="Conta em foco grande e todas as outras em miniatura no canto">Miniaturas</button>
+      </div>
+      <select id="gridScope" title="Quais contas aparecem na grade">
+        <option value="group">Grupo atual</option>
+        <option value="all">Todas</option>
+        <option value="pick">Escolhidas…</option>
+      </select>
+      <button id="btnClean" class="tool-btn" title="Tela limpa: na grade e nas miniaturas mostra só a tela do jogo, sem barras, magias e janelas">🧹</button>
+      <select id="pipSize" title="Tamanho das miniaturas">
+        <option value="s">Miniatura P</option>
+        <option value="m">Miniatura M</option>
+        <option value="l">Miniatura G</option>
+      </select>
+      <select id="gridCols" title="Colunas da grade">
+        <option value="0">Auto</option>
+        <option value="1">1 col</option>
+        <option value="2">2 col</option>
+        <option value="3">3 col</option>
+        <option value="4">4 col</option>
+      </select>
+      <span class="sep"></span>
+      <button id="btnToolHunt" class="tool-btn" title="Fraquezas, set de caçada e grupo">⚔<span class="lbl"> Caçada</span></button>
+      <button id="btnToolAuction" class="tool-btn" title="Monitor de preços do leilão">💰<span class="lbl"> Leilão</span></button>
+      <button id="btnToolChars" class="tool-btn" title="Resumo de cada conta: stamina, ganhos, equipamento, bestiary e bosses">👤<span class="lbl"> Contas</span></button>
+      <button id="btnToolAlerts" class="tool-btn" title="Central de alertas (Ctrl+Shift+A)">🔔</button>
+      <span class="sep"></span>
+      <button id="btnMute" class="tool-btn" title="Silenciar esta conta (Ctrl+M)">🔊</button>
+      <button id="btnFocusAudio" class="tool-btn" title="Som só da conta em foco (Ctrl+Shift+M)">🎧</button>
+      <button id="btnLite" class="tool-btn" title="Modo leve: menos animações e leituras nas contas fora de foco (Ctrl+Shift+L)">🍃</button>
+      <button id="btnHelp" class="tool-btn" title="Atalhos, opções e tutorial (F1)">?</button>
+    </div>
+    <div id="views"></div>
+    <div id="empty" hidden>
+      <h2>Nenhuma conta ainda</h2>
+      <p>Crie uma conta para começar. Cada conta tem cookies e login separados.</p>
+      <button class="primary" id="btnEmptyAdd">+ Adicionar conta</button>
+    </div>
+  </main>
+
+  <aside id="tools" hidden>
+    <div class="tools-head">
+      <span id="toolsTitle">Ferramentas</span>
+      <button id="btnToolsClose" title="Fechar painel">✕</button>
+    </div>
+    <div id="toolsBody"></div>
+  </aside>
+
+  <div id="ctxMenu" class="menu" hidden></div>
+  <div id="tour" hidden><div class="tour-hole"></div><div class="tour-box"><div class="tour-step"></div><h4></h4><p></p>
+    <div class="tour-actions"><button type="button" data-tour="skip">Pular</button><span class="grow"></span><button type="button" data-tour="prev">Voltar</button><button type="button" class="primary" data-tour="next">Próximo</button></div></div></div>
+
+  <div id="gate" hidden>
+    <div class="gate-box">
+      <div class="gate-logo"><img src="icon.png" alt=""> <span>Multi<b>Hunt</b></span></div>
+      <div class="gate-tabs">
+        <button type="button" data-gate="login" class="on">Entrar</button>
+        <button type="button" data-gate="signup">Criar conta grátis</button>
+      </div>
+      <p id="gateMsg" class="gate-msg" hidden></p>
+      <form id="gateLogin" class="gate-form">
+        <label>E-mail</label><input name="email" type="email" autocomplete="email" required>
+        <label>Senha</label><input name="password" type="password" autocomplete="current-password" required>
+        <button type="submit" class="primary">Entrar</button>
+        <a href="#" id="gateForgot" class="gate-link">Esqueci a senha</a>
+      </form>
+      <form id="gateSignup" class="gate-form" hidden>
+        <label>Nome (opcional)</label><input name="name" maxlength="60" autocomplete="nickname">
+        <label>E-mail</label><input name="email" type="email" autocomplete="email" required>
+        <label>Senha (mínimo 8 caracteres, não use a senha do jogo)</label><input name="password" type="password" minlength="8" autocomplete="new-password" required>
+        <label>Código de indicação (opcional)</label><input name="ref" maxlength="12" autocomplete="off" placeholder="ex.: 00A3A719">
+        <label class="gate-check"><input type="checkbox" name="accept" required> Aceito os <a href="#" data-site="/termos">Termos de uso</a> e a <a href="#" data-site="/privacidade">Política de privacidade</a></label>
+        <button type="submit" class="primary">Criar conta</button>
+      </form>
+      <p class="gate-foot">É preciso ter uma conta MultiHunt para usar o aplicativo.<br>Gratuito: 2 contas do jogo em abas. Prata: até 10 contas, grade, miniaturas e painéis. Gold: recursos do Prata e Auto Hunt.<br><b>Conta nova ganha 3 dias de Prata, grátis.</b></p>
+      <p class="gate-ver" id="gateVer"></p>
+    </div>
+  </div>
+
+  <div id="modal" class="modal" hidden>
+    <form id="modalForm" class="modal-box">
+      <h3 id="modalTitle"></h3>
+      <div id="modalBody"></div>
+      <div class="modal-actions">
+        <button type="button" id="modalCancel">Cancelar</button>
+        <button type="submit" class="primary" id="modalOk">OK</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="autoHuntPanel" class="modal" hidden>
+    <div class="modal-box auto-hunt-box">
+      <h3>Auto Hunt</h3>
+      <p class="hint">Crie uma configuração para cada caçada solo ou party. Configurações sem contas repetidas funcionam ao mesmo tempo.</p>
+      <label for="ahProfile">Configuração</label><div class="row"><select id="ahProfile"></select><button id="ahAddProfile" type="button">Nova</button><button id="ahDeleteProfile" type="button">Excluir</button></div>
+      <label for="ahProfileName">Nome</label><input id="ahProfileName" maxlength="48" placeholder="Ex.: Party principal">
+      <label for="ahMode">Modo</label><select id="ahMode"><option value="solo">Solo</option><option value="party">Party (2 ou mais contas)</option></select>
+      <label>Contas desta configuração</label><div id="ahAccounts" class="auto-hunt-followers"></div>
+      <label for="ahLeader">Conta líder</label><select id="ahLeader"></select>
+      <div class="row"><button id="ahRefresh" type="button">Atualizar caçadas</button><span id="ahCatalogCount" class="hint"></span></div>
+      <label for="ahHunt">Caçada</label><select id="ahHunt"></select>
+      <label for="ahTier">Intensidade</label><select id="ahTier"></select>
+      <label for="ahGoal">Objetivo da caçada</label><select id="ahGoal"><option value="normal">Caçada contínua</option><option value="bestiary">Bestiário: primeira fase e pelo menos 2.500 abates por monstro</option></select>
+      <div id="ahBestRow" hidden><label>Caçadas do bestiário (na ordem do catálogo)</label><div id="ahBestHunts" class="auto-hunt-followers"></div><small class="hint">A próxima caçada começa após o fim da sessão atual, quando todos os personagens alcançarem a meta de cada monstro.</small></div>
+      <label class="auto-hunt-check"><input id="ahTuneAttacks" type="checkbox"> Ajustar ataques conforme a fraqueza dos monstros</label>
+      <small class="hint">Preserva os slots 1 a 6. Nos demais, troca apenas magias e runas de ataque reconhecidas; mantém as condições de cada slot.</small>
+      <label class="auto-hunt-check"><input id="ahAutoDispatch" type="checkbox" checked> Despachar loot automaticamente</label>
+      <small class="hint">Tenta despachar a cada 62 min na conta Free ou 32 min na Premium. Se nada estiver marcado, marca para venda os itens aceitos pela loja e preserva destinos de depot e guild já configurados.</small>
+      <label id="ahFollowersLabel">Seguidores nesta party</label><div id="ahFollowers" class="auto-hunt-followers"></div>
+      <label>Personagens por conta</label><div id="ahCharacters" class="auto-hunt-characters"></div>
+      <div class="row"><button id="ahRefreshCharacters" type="button">Ler personagens das contas</button><span id="ahCharacterCount" class="hint"></span></div>
+      <label for="ahAltHunt">Caçada dos personagens alternativos</label><select id="ahAltHunt"></select>
+      <label for="ahAltTier">Intensidade dos alternativos</label><select id="ahAltTier"></select>
+      <label for="ahAfterStamina">Quando não houver stamina para outra caçada (até 12 h por personagem)</label>
+      <select id="ahAfterStamina"><option value="pause">Pausar</option><option value="train">Treinar online</option><option value="rotate">Alternar para os outros personagens desta configuração</option><option value="wait">Aguardar recuperação da stamina</option></select>
+      <div id="ahTrainingRow" hidden><label for="ahTrainingSkill">Skill do treino online</label><select id="ahTrainingSkill"><option value="auto">Detectar pela arma equipada</option><option value="axe">Axe</option><option value="sword">Sword</option><option value="club">Club</option><option value="distance">Distance</option><option value="magic">Magic</option><option value="shielding">Shielding</option><option value="fist">Fist</option></select><small class="hint">Se a arma não puder ser identificada, escolha a skill manualmente antes de iniciar.</small></div>
+      <div id="ahNextAccountRow" hidden><label for="ahNextAccount">Próxima conta/personagem</label><select id="ahNextAccount"></select></div>
+      <div id="ahProfilesStatus" class="hint"></div>
+      <label for="ahRunView">Resumo da conta</label><select id="ahRunView"></select>
+      <div id="ahMembership" class="hint"></div>
+      <div id="ahBestProgress" class="hint"></div>
+      <div id="ahMessage" class="auto-hunt-message" role="status"></div>
+      <section class="auto-hunt-report" aria-label="Resumo do Auto Hunt">
+        <div class="auto-hunt-report-head"><h4>Acompanhamento</h4><button id="ahExport" type="button">Exportar resumo</button></div>
+        <div id="ahTimers" class="auto-hunt-timers"></div>
+        <div id="ahPeople" class="auto-hunt-people"></div>
+        <h4>Ocorrências</h4><div id="ahTimeline" class="auto-hunt-timeline"></div>
+      </section>
+      <div class="modal-actions">
+        <button type="button" id="ahClose">Fechar</button>
+        <button type="button" id="ahStop">Parar</button>
+        <button type="button" id="ahStart" class="primary">Iniciar Auto Hunt</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="gamestart.js"></script>
+  <script src="gate.js"></script>
+  <script src="app.js"></script>
+  <script src="hunt-diagnostics.js"></script>
+  <script src="autohunt-engine.js"></script>
+  <script src="autohunt-report.js"></script>
+  <script src="autohunt-planner.js"></script>
+  <script src="autohunt-inventory.js"></script>
+  <script src="autohunt-profile.js"></script>
+  <script src="autohunt-page.js"></script>
+  <script src="autohunt-command.js"></script>
+  <script src="autohunt-controller-v2.js"></script>
+  <script src="tools.js"></script>
+  <script src="status-catalog-sync.js"></script>
+  <script src="chars.js"></script>
+  <script src="backup.js"></script>
+  <script src="extras.js"></script>
+  <script src="drops.js"></script>
+  <script src="telegram.js"></script>
+  <script src="tour.js"></script>
+</body>
+</html>

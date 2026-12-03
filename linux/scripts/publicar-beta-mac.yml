@@ -1,0 +1,65 @@
+name: Publicar Mac BETA
+on:
+  push:
+    branches: [upload-beta-mac]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: upload-beta-mac
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mac/package-lock.json
+      - name: Compilar aplicativo beta
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          cd mac
+          npm ci
+          npm run bundle
+          npm run dist:mac
+          mkdir -p ../files
+          cp dist/MultiHunt-BETA-Mac-x64.zip ../files/
+          cp dist/MultiHunt-BETA-Mac-arm64.zip ../files/
+          cp dist/MultiHunt-*.bundle.json ../files/
+      - name: Criar manifesto beta
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < VERSION)
+          SHELL_VER=$(node -p "require('./mac/package.json').version")
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/mac-v$VER"
+          BUNDLE="files/MultiHunt-$VER.bundle.json"
+          ZIP_X64="files/MultiHunt-BETA-Mac-x64.zip"
+          ZIP_ARM="files/MultiHunt-BETA-Mac-arm64.zip"
+          test -f "$BUNDLE"
+          test -f "$ZIP_X64"
+          test -f "$ZIP_ARM"
+          jq -n --arg v "$VER" --arg sv "$SHELL_VER" --rawfile notes NOTES.md \
+            --arg bu "$BASE/MultiHunt-$VER.bundle.json" \
+            --arg bs "$(shasum -a 256 "$BUNDLE" | cut -d' ' -f1)" \
+            --arg xu "$BASE/MultiHunt-BETA-Mac-x64.zip" \
+            --arg xs "$(shasum -a 256 "$ZIP_X64" | cut -d' ' -f1)" \
+            --arg au "$BASE/MultiHunt-BETA-Mac-arm64.zip" \
+            --arg armsha "$(shasum -a 256 "$ZIP_ARM" | cut -d' ' -f1)" \
+            '{channel:"beta",platform:"mac",version:$v,shellVersion:$sv,minShell:"1.1.0",notes:$notes,bundleUrl:$bu,bundleSha256:$bs,x64Url:$xu,x64Sha256:$xs,arm64Url:$au,arm64Sha256:$armsha}' > files/manifest.json
+          (cd files && shasum -a 256 MultiHunt-BETA-Mac-*.zip "MultiHunt-$VER.bundle.json" manifest.json > SHA256SUMS.txt)
+      - name: Criar release de teste
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < VERSION)
+          gh release create "mac-v$VER" files/* --repo "$GITHUB_REPOSITORY" --target main \
+            --title "MultiHunt BETA Mac $VER" --notes-file NOTES.md --prerelease --latest=false
+      - name: Limpar ramo de envio
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/upload-beta-mac" || true
