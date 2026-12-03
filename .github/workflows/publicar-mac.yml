@@ -1,0 +1,91 @@
+name: Publicar Mac
+on:
+  push:
+    branches: [upload-mac]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: upload-mac
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mac/package-lock.json
+      - name: Compilar Intel e Apple Silicon
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < VERSION)
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          cd mac
+          npm ci
+          npm run bundle
+          npm run dist:mac
+          test -f "dist/MultiHunt-$VER.bundle.json"
+          for arch in x64 arm64; do
+            test -f "dist/MultiHunt-Mac-$arch.dmg"
+            test -f "dist/MultiHunt-Mac-$arch.zip"
+          done
+          APP=$(find dist -name 'MultiHunt.app' -type d -print -quit)
+          test -n "$APP"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = 'br.multihunt.app'
+          mkdir -p ../files
+          cp dist/MultiHunt-Mac-{x64,arm64}.{dmg,zip} "dist/MultiHunt-$VER.bundle.json" ../files/
+      - name: Preparar manifesto e hashes
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < VERSION)
+          SHELL_VER=$(node -p "require('./mac/package.json').version")
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/mac-v$VER"
+          BUNDLE="files/MultiHunt-$VER.bundle.json"
+          ARM="files/MultiHunt-Mac-arm64.dmg"
+          INTEL="files/MultiHunt-Mac-x64.dmg"
+          jq -n --arg v "$VER" --arg sv "$SHELL_VER" --rawfile notes NOTES.md \
+            --arg bu "$BASE/MultiHunt-$VER.bundle.json" \
+            --arg bs "$(shasum -a 256 "$BUNDLE" | cut -d' ' -f1)" \
+            --arg au "$BASE/MultiHunt-Mac-arm64.dmg" \
+            --arg armsha "$(shasum -a 256 "$ARM" | cut -d' ' -f1)" \
+            --arg iu "$BASE/MultiHunt-Mac-x64.dmg" \
+            --arg intelsha "$(shasum -a 256 "$INTEL" | cut -d' ' -f1)" \
+            '{channel:"production",platform:"mac",version:$v,shellVersion:$sv,minShell:"1.1.0",notes:$notes,bundleUrl:$bu,bundleSha256:$bs,armUrl:$au,armSha256:$armsha,intelUrl:$iu,intelSha256:$intelsha}' \
+            > files/manifest.json
+          (cd files && shasum -a 256 * > SHA256SUMS.txt)
+      - name: Criar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < VERSION)
+          gh release create "mac-v$VER" files/* --repo "$GITHUB_REPOSITORY" --target main \
+            --title "MultiHunt Mac $VER" --notes-file NOTES.md --latest=false
+      - name: Avisar o site
+        env:
+          HOOK_SECRET: ${{ secrets.RELEASE_HOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$HOOK_SECRET"
+          VER=$(tr -d '[:space:]' < VERSION)
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/mac-v$VER"
+          ARM="files/MultiHunt-Mac-arm64.dmg"
+          INTEL="files/MultiHunt-Mac-x64.dmg"
+          jq -n --arg v "$VER" --rawfile notes NOTES.md \
+            --arg au "$BASE/MultiHunt-Mac-arm64.dmg" \
+            --arg armsha "$(shasum -a 256 "$ARM" | cut -d' ' -f1)" \
+            --argjson az "$(stat -f%z "$ARM")" \
+            --arg iu "$BASE/MultiHunt-Mac-x64.dmg" \
+            --arg intelsha "$(shasum -a 256 "$INTEL" | cut -d' ' -f1)" \
+            --argjson iz "$(stat -f%z "$INTEL")" \
+            '{platform:"mac",version:$v,notes:$notes,armUrl:$au,armSha256:$armsha,armSize:$az,intelUrl:$iu,intelSha256:$intelsha,intelSize:$iz}' > payload.json
+          curl -fsS -X POST 'https://multihunt.lovable.app/api/webhooks/release' \
+            -H "authorization: Bearer $HOOK_SECRET" -H 'content-type: application/json' --data @payload.json
+      - name: Limpar ramo de envio
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/upload-mac" || true
