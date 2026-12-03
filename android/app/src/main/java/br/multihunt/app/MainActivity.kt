@@ -936,7 +936,11 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
         val grid = state.gridMode
         val shown = if (grid) gridAccounts() else listOfNotNull(state.active)
         val n = max(1, shown.size)
-        val cols = if (state.gridCols > 0) state.gridCols else ceil(sqrt(n.toDouble())).toInt()
+        val cols = when {
+            state.gridCols > 0 -> state.gridCols
+            grid && n == 2 && h > w -> 1
+            else -> ceil(sqrt(n.toDouble())).toInt()
+        }
         val rows = ceil(n / cols.toDouble()).toInt()
         val cw = w / cols
         val ch = h / rows
@@ -1407,7 +1411,13 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
     }
 
     private fun columnsDialog() {
-        val opts = arrayOf("Automático", "1 coluna", "2 colunas", "3 colunas", "4 colunas")
+        val opts = arrayOf(
+            "Automático (2 contas empilhadas em pé)",
+            "1 coluna (uma em cima da outra)",
+            "2 colunas (lado a lado)",
+            "3 colunas",
+            "4 colunas"
+        )
         AlertDialog.Builder(this)
             .setTitle("Colunas da grade")
             .setSingleChoiceItems(opts, state.gridCols.coerceIn(0, 4)) { d, i ->

@@ -11,7 +11,7 @@ android {
         applicationId = "br.multihunt.app"
         minSdk = 26
         targetSdk = 35
-        val v = (project.findProperty("mhVersion") as String?) ?: "1.2.27"
+        val v = (project.findProperty("mhVersion") as String?) ?: "1.2.28"
         val parts = v.split(".").map { it.toIntOrNull() ?: -1 }
         require(parts.size == 3 && parts[0] in 0..20 && parts[1] in 0..99 &&
             parts[2] in 0..99) { "Versão inválida: $v" }

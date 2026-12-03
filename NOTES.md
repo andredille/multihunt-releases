@@ -1,1 +1,1 @@
-MultiHunt 1.2.27: planos Prata e Gold; Auto Hunt no Gold com caçada solo ou em party, perfis por personagem, relatórios e sincronização com o painel. Aplicativo de produção sem marca BETA.
+MultiHunt Android 1.2.28: com duas contas na grade e o celular em pé, o modo Automático mostra uma conta acima da outra. Em ⋮ > Colunas da grade, é possível escolher 1 coluna para empilhar ou 2 colunas para mostrar lado a lado.
