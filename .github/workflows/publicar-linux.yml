@@ -11,15 +11,29 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: upload-linux
-      - name: Conferir pacote
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: linux/package-lock.json
+      - name: Compilar no Linux e conferir pacote
         run: |
           set -euo pipefail
           VER=$(tr -d '[:space:]' < VERSION)
           [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test -f "files/MultiHunt-$VER.bundle.json"
-          test -f files/MultiHunt-Linux-x64.zip
-          unzip -Z1 files/MultiHunt-Linux-x64.zip | grep -qx 'multihunt'
-          unzip -Z1 files/MultiHunt-Linux-x64.zip | grep -qx 'resources/app.asar'
+          cd linux
+          npm ci
+          npm run bundle
+          npm run dist:linux
+          test -f "dist/MultiHunt-$VER.bundle.json"
+          test -f dist/MultiHunt-Linux-x64.zip
+          TMP=$(mktemp -d)
+          unzip -q dist/MultiHunt-Linux-x64.zip -d "$TMP"
+          test -x "$TMP/multihunt"
+          test -f "$TMP/resources/app.asar"
+          test "$(node -p "require('./package.json').build.appId")" = br.multihunt.app
+          mkdir -p ../files
+          cp "dist/MultiHunt-$VER.bundle.json" dist/MultiHunt-Linux-x64.zip ../files/
       - name: Preparar manifesto e hashes
         run: |
           set -euo pipefail
@@ -37,6 +51,7 @@ jobs:
             > files/manifest.json
           (cd files && sha256sum * > SHA256SUMS.txt)
       - name: Criar release
+        if: ${{ !hashFiles('DRY_RUN') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -44,6 +59,12 @@ jobs:
           VER=$(tr -d '[:space:]' < VERSION)
           gh release create "linux-v$VER" files/* --repo "$GITHUB_REPOSITORY" --target main \
             --title "MultiHunt Linux $VER" --notes-file NOTES.md --latest=false
+      - name: Guardar artefatos de teste
+        if: ${{ hashFiles('DRY_RUN') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: multihunt-linux-preflight
+          path: files/
       - name: Limpar ramo de envio
         if: success()
         env:
