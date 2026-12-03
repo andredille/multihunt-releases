@@ -1,0 +1,51 @@
+name: Publicar Linux
+on:
+  push:
+    branches: [upload-linux]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: upload-linux
+      - name: Conferir pacote
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < VERSION)
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test -f "files/MultiHunt-$VER.bundle.json"
+          test -f files/MultiHunt-Linux-x64.zip
+          unzip -Z1 files/MultiHunt-Linux-x64.zip | grep -qx 'multihunt'
+          unzip -Z1 files/MultiHunt-Linux-x64.zip | grep -qx 'resources/app.asar'
+      - name: Preparar manifesto e hashes
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < VERSION)
+          SHELL_VER=$(tr -d '[:space:]' < SHELL_VERSION)
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/linux-v$VER"
+          BUNDLE="files/MultiHunt-$VER.bundle.json"
+          ZIP="files/MultiHunt-Linux-x64.zip"
+          jq -n --arg v "$VER" --arg sv "$SHELL_VER" --rawfile notes NOTES.md \
+            --arg bu "$BASE/MultiHunt-$VER.bundle.json" \
+            --arg bs "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" \
+            --arg zu "$BASE/MultiHunt-Linux-x64.zip" \
+            --arg zs "$(sha256sum "$ZIP" | cut -d' ' -f1)" \
+            '{channel:"production",platform:"linux",version:$v,shellVersion:$sv,minShell:"1.1.0",notes:$notes,bundleUrl:$bu,bundleSha256:$bs,zipUrl:$zu,zipSha256:$zs}' \
+            > files/manifest.json
+          (cd files && sha256sum * > SHA256SUMS.txt)
+      - name: Criar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < VERSION)
+          gh release create "linux-v$VER" files/* --repo "$GITHUB_REPOSITORY" --target main \
+            --title "MultiHunt Linux $VER" --notes-file NOTES.md --latest=false
+      - name: Limpar ramo de envio
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/upload-linux" || true
