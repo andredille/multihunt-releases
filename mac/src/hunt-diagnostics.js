@@ -1,0 +1,22 @@
+'use strict';
+(function(root){
+  const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
+  const str = v => typeof v === 'string' ? v.slice(0,120) : null;
+  const hunt = h => h ? {id: typeof h.id === 'number' ? h.id : str(h.id), name:str(h.name), tier:num(h.tier), tierName:str(h.tierName), partySize:num(h.partySize)} : null;
+  function create(){
+    let active=false, rows=[], accounts=new Map(), dropped=0;
+    return { start(){active=true; rows=[]; accounts=new Map(); dropped=0;}, stop(){active=false;}, get active(){return active;}, get count(){return rows.length;}, record(id,s,status){
+      if(!active)return;
+      if(!accounts.has(id))accounts.set(id,accounts.size+1);
+      const row={at:new Date().toISOString(),account:accounts.get(id),status,logged:!!s?.logged,staminaMs:num(s?.staminaMs),remainingMs:num(s?.huntSessionRemainingMs),draining:!!s?.staminaDraining,dead:!!s?.dead,health:num(s?.health),maxHealth:num(s?.maxHealth),hunt:hunt(s?.huntInfo || s?.hunt),selection:hunt(s?.screenHunt)};
+      if(rows.length>=10000){rows.shift();dropped++;} rows.push(row);
+    }, export(){return {schema:1,dropped,rows:rows.slice()};}};
+  }
+  if(typeof module !== 'undefined' && module.exports){module.exports=create;return;}
+  const d=root.HuntDiagnostics=create();
+  document.addEventListener('DOMContentLoaded',()=>{
+    const b=document.getElementById('huntDiagToggle'), e=document.getElementById('huntDiagExport');
+    b.onclick=()=>{if(d.active){d.stop();b.textContent='Iniciar diagnóstico';}else{d.start();b.textContent='Parar diagnóstico';} e.disabled=false;};
+    e.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(d.export(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='multihunt-hunt-diagnostic.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+  });
+})(typeof window !== 'undefined' ? window : globalThis);
