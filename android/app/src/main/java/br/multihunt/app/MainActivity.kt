@@ -264,10 +264,10 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
     // ------------------------------------------------------------------ desempenho e memória
     private val hunting = HashMap<String, Boolean>()
 
-    /** O painel avisa se a conta está caçando: só essas ficam acordadas em segundo plano. */
+    /** A live pode estar ativa na cidade; contas abertas ficam acordadas salvo economia de bateria. */
     override fun setAwake(id: String, hunting: Boolean) {
         this.hunting[id] = hunting
-        (panes[id]?.web as? GameWebView)?.setAwake(hunting && !state.saveBattery)
+        (panes[id]?.web as? GameWebView)?.setAwake(!state.saveBattery)
     }
 
     private var manyWarned = false
@@ -311,14 +311,14 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
         val gb = { b: Long -> String.format(java.util.Locale("pt", "BR"), "%.1f GB", b / 1073741824.0) }
         val app = runCatching { am.getProcessMemoryInfo(intArrayOf(android.os.Process.myPid()))[0].totalPss / 1024 }.getOrDefault(0)
         val open = panes.values.count { it.web != null }
-        val awakeN = panes.count { (id, p) -> p.web != null && hunting[id] != false }
+        val awakeN = panes.values.count { (it.web as? GameWebView)?.keepAwake == true }
         AlertDialog.Builder(this)
             .setTitle("Memória do celular")
             .setMessage("Livre: ${gb(mi.availMem)} de ${gb(mi.totalMem)}${if (mi.lowMemory) " (pouca!)" else ""}\n" +
                 "MultiHunt (app): ~$app MB + os jogos\n" +
-                "Contas abertas: $open · acordadas em 2º plano (caçando): $awakeN" +
+                "Contas abertas: $open · acordadas em 2º plano: $awakeN" +
                 (if (memSleep.isNotEmpty()) "\nDormindo por falta de memória: ${memSleep.size}" else "") +
-                "\n\nCada conta aberta usa por volta de 200–400 MB. Pause as que não estão caçando para aliviar.")
+                "\n\nCada conta e live aberta consome memória. Pausar uma conta interrompe o jogo e a live nela.")
             .setPositiveButton("OK", null)
             .show()
     }
@@ -1390,7 +1390,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
                 6 -> { state.keepScreenOn = !state.keepScreenOn; applySystemFlags(); save() }
                 7 -> {
                     state.saveBattery = !state.saveBattery
-                    panes.forEach { (id, p) -> (p.web as? GameWebView)?.setAwake(!state.saveBattery && hunting[id] != false) }
+                    panes.values.forEach { p -> (p.web as? GameWebView)?.setAwake(!state.saveBattery) }
                     applyLayout(); save()
                 }
                 8 -> helpDialog()

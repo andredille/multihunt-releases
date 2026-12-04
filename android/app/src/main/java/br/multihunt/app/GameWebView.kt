@@ -9,8 +9,8 @@ import android.webkit.WebView
  *
  * Ao sair da tela o Android avisa o WebView que a janela sumiu; o navegador então trata a página
  * como escondida e congela os timers — o jogo perde a conexão. Com [keepAwake] o WebView continua
- * achando que está visível. Para economizar, só as contas que estão caçando ficam acordadas
- * (o painel avisa quais são); as paradas na cidade dormem em segundo plano.
+ * achando que está visível. A live pode estar ativa mesmo na cidade, então as contas abertas
+ * ficam acordadas quando a economia de bateria está desligada.
  */
 class GameWebView(ctx: Context) : WebView(ctx) {
     var keepAwake = true
