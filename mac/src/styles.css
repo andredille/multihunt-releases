@@ -18,6 +18,8 @@ button, select { background: var(--panel2); border: 1px solid var(--line); borde
 button:hover, select:hover { border-color: var(--muted); }
 button.primary { background: var(--accent); color: #1b1300; border-color: var(--accent); font-weight: 600; }
 button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.auto-hunt-power.on { background: #17633a; border-color: #2cc16d; color: #fff; font-weight: 700; }
+.auto-hunt-power.off { background: #7a2424; border-color: #e25555; color: #fff; font-weight: 700; }
 
 /* ---------- Barra lateral ---------- */
 #sidebar { width: 240px; flex: none; background: var(--panel); border-right: 1px solid var(--line);
@@ -73,9 +75,11 @@ body:not(.grid):not(.pip) #gridScope, body:not(.grid) #gridCols, body.quad #grid
 body.free .seg button[data-mode]:not([data-mode="tabs"])::after,
 body.free .tool-btn::after { content: " 🔒"; font-size: 10px; }
 
-#views { flex: 1; position: relative; min-height: 0; }
-.pane { position: absolute; inset: 0; display: flex; flex-direction: column; visibility: hidden; z-index: 0; }
-.pane.shown { visibility: visible; z-index: 1; }
+#views { flex: 1; position: relative; min-height: 0; isolation: isolate; }
+/* Contas fora de foco ficam atrás da área opaca, mantendo o vídeo renderizado. */
+#views::before { content: ''; position: absolute; inset: 0; background: var(--bg); z-index: 0; pointer-events: none; }
+.pane { position: absolute; inset: 0; display: flex; flex-direction: column; z-index: -1; pointer-events: none; }
+.pane.shown { z-index: 1; pointer-events: auto; }
 .pane webview, .pane .suspended-msg { flex: 1; width: 100%; border: 0; }
 .pane-head { display: none; align-items: center; gap: 6px; padding: 3px 6px; background: var(--panel);
   border-bottom: 2px solid var(--line); font-size: 12px; cursor: pointer; user-select: none; }
@@ -86,14 +90,14 @@ body.free .tool-btn::after { content: " 🔒"; font-size: 10px; }
 /* Modo grade: o contêiner vira grid e os painéis viram itens (sem trocar de pai,
    para o <webview> não recarregar). */
 body.grid #views { display: grid; gap: 4px; padding: 4px; grid-auto-rows: 1fr; }
-body.grid .pane { position: relative; inset: auto; display: none; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-body.grid .pane.in-grid { display: flex; visibility: visible; }
+body.grid .pane { position: absolute; inset: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+body.grid .pane.in-grid { position: relative; inset: auto; z-index: 1; pointer-events: auto; }
 body.grid .pane.in-grid.active { border-color: var(--accent); }
 body.grid .pane-head { display: flex; }
 
 /* Modo miniaturas: conta em foco ocupa tudo; as outras ficam pequenas no canto. */
 .pip-cover { display: none; }
-body.pip .pane.thumb { visibility: visible; z-index: 5; top: auto; left: auto; border: 1px solid var(--line);
+body.pip .pane.thumb { z-index: 5; pointer-events: auto; top: auto; left: auto; border: 1px solid var(--line);
   border-radius: 8px; overflow: hidden; box-shadow: 0 8px 28px #000a; background: var(--panel); }
 body.pip .pane.thumb:hover { border-color: var(--accent); }
 body.pip .pane.thumb .pane-head { display: flex; }
