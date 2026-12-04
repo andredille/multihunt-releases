@@ -1,1 +1,2 @@
-MultiHunt 1.2.27 para Mac: planos Prata e Gold, Auto Hunt no Gold com caçada solo ou em party, perfis por personagem, relatórios e sincronização com o painel. Aplicativo de produção sem marca BETA.
+MultiHunt Mac 1.2.29: mantém a live ativa nas contas fora de foco, inclusive em abas e fora da grade, para preservar o bônus de stamina.
+
