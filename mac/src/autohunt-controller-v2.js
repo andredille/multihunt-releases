@@ -9,6 +9,7 @@
   const latest = new Map(), rosters = new Map(), catalogs = new Map(), runs = new Map();
   const commands = root.createAutoHuntCommandRunner();
   let selectedId = null, selectedRunId = null, message = 'Desativado', busy = false;
+  let catalogLoading = false, catalogRetryTimer = null;
   const idsOf = p => { root.AutoHuntProfile.normalize(p); return p.mode === 'party'
     ? [p.leaderId, ...p.followers].filter(Boolean) : p.selectedAccounts; };
   const profileRuns = p => [...runs.values()].filter(r => r.profileId === p.id);
@@ -190,18 +191,40 @@
     $('ahNextAccountRow').hidden = true; render();
   }
   function render() { renderStatus(); }
+  function queueCatalogRetry() {
+    if (catalogRetryTimer) return;
+    catalogRetryTimer = setTimeout(() => {
+      catalogRetryTimer = null;
+      if ($('autoHuntPanel') && !$('autoHuntPanel').hidden) void loadCatalog();
+    }, 10000);
+  }
   async function loadCatalog() {
-    const p = current(), ids = p.mode==='solo'?idsOf(p):[p.leaderId], profileId = p.id;
-    if (!ids.length) { message = 'Escolha uma conta'; fillCatalog(); render(); return; }
-    message = 'Lendo caçadas…'; render();
-    for (const id of ids) {
-      const out=await game(id,{type:'catalog'});
-      if (!out.ok||!Array.isArray(out.hunts)) { message=`${cfg.accounts.find(a=>a.id===id)?.name||id}: ${out.reason||'catálogo indisponível'}`; continue; }
-      catalogs.set(id,out.hunts.filter(h=>h.id&&h.name&&h.tiers?.length));
-    }
-    if (current().id!==profileId) return;
-    if (ids.every(id=>catalogs.has(id))) message=`${ids.length} conta(s) · ${ids.reduce((n,id)=>n+(catalogs.get(id)?.length||0),0)} caçadas lidas`;
-    fillCatalog(); fillCharacters(); render(); save();
+    if (catalogLoading) return;
+    catalogLoading = true;
+    try {
+      const p = current(), ids = p.mode==='solo'?idsOf(p):[p.leaderId], profileId = p.id;
+      if (!ids.length) { message = 'Escolha uma conta'; fillCatalog(); render(); return; }
+      message = 'Lendo caçadas…'; render();
+      try { if (Tools._db()?.bridge) await Tools.bridgeTick(); } catch {}
+      let failed = false;
+      for (const id of ids) {
+        const out=await game(id,{type:'catalog'});
+        if (!out.ok||!Array.isArray(out.hunts)) {
+          failed = true;
+          message=`${cfg.accounts.find(a=>a.id===id)?.name||id}: ${out.reason||'catálogo indisponível'}`;
+          continue;
+        }
+        const hunts=out.hunts.filter(h=>h.id&&h.name&&h.tiers?.length);
+        catalogs.set(id,hunts);
+        if (!hunts.length) { failed = true; message = 'Catálogo vazio; aguardando leitura do jogo'; }
+      }
+      if (current().id!==profileId) { queueCatalogRetry(); return; }
+      if (!failed) {
+        message=`${ids.length} conta(s) · ${ids.reduce((n,id)=>n+(catalogs.get(id)?.length||0),0)} caçadas lidas`;
+        if (catalogRetryTimer) { clearTimeout(catalogRetryTimer); catalogRetryTimer = null; }
+      } else queueCatalogRetry();
+      fillCatalog(); fillCharacters(); render(); save();
+    } finally { catalogLoading = false; }
   }
   async function loadRosters() {
     const p = current(), ids = idsOf(p), profileId=p.id; message = 'Lendo personagens…'; render();
