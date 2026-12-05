@@ -1,4 +1,1 @@
-MultiHunt Android 1.2.32: os controles e o Auto Hunt iniciam mesmo quando a leitura dos dados locais demora ou falha; esses dados são carregados em segundo plano.
-
-Com duas contas na grade e o celular em pé, o modo Automático mostra uma conta acima da outra. Em ⋮ > Colunas da grade, é possível escolher 1 coluna para empilhar ou 2 colunas para mostrar lado a lado.
-
+MultiHunt 1.2.33: Auto Hunt acompanha a fase real do bestiário e muda de caçada após concluir a meta dos personagens selecionados. O app limita o cache de recursos das contas sem apagar logins ou interromper as lives.

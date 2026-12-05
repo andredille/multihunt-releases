@@ -180,8 +180,17 @@ function autoHuntPage(command, root = globalThis) {
   };
   if (command?.type === 'status') return status;
   if (command?.type === 'bestiary') return bestiary?.kills
-    ? { ok: true, character: me.name, kills: bestiary.kills }
+    ? { ok: true, character: me.name, kills: bestiary.kills, stages: bestiary.stages || {} }
     : { ok: false, reason: 'Progresso do bestiário indisponível' };
+  if (command?.type === 'bestiary-leave') {
+    if (command.character !== me.name || !inHunt || instance?.scenarioId !== command.huntId)
+      return { ok: false, reason: 'Personagem ou caçada mudou antes da saída' };
+    if (party && members.length > 1 && party.leaderId !== playerId)
+      return { ok: false, reason: 'Somente o líder pode encerrar a caçada da party' };
+    if (typeof g.leaveHunt !== 'function') return { ok: false, reason: 'Saída da caçada indisponível' };
+    g.leaveHunt();
+    return { ok: true, sent: true };
+  }
   if (command?.type === 'attack-snapshot') {
     const slots = call('actionSlots');
     if (!Array.isArray(slots)) return { ok: false, reason: 'Barra de ações indisponível' };
@@ -282,16 +291,19 @@ function autoHuntPage(command, root = globalThis) {
     g.confirmQuickSell();
     return { ok: true, sent: true };
   }
-  if (command?.type === 'catalog') return { ok: true, hunts: catalog.map(h => ({
+  if (command?.type === 'catalog') {
+    if (!cyclopedia && typeof g.requestCyclopedia === 'function') g.requestCyclopedia();
+    return { ok: true, hunts: catalog.map(h => ({
     id: h.id, name: h.name, minimumLevel: h.minLevel ?? h.requiredLevel ?? null,
     monsters: (h.monsters || []).map(m => ({ id: m.bestiaryId || null, name: m.name,
-      req: required.get(m.bestiaryId) || bestiary?.killsRequired || 2500,
+      req: required.get(m.bestiaryId) ?? null,
       elements: m.elements || {} })),
     tiers: (h.tiers || []).map((t, i) => ({
       index: i, name: t.name, monsterCount: t.monsterCount,
       minimumLevel: t.minLevel ?? t.requiredLevel ?? null
     }))
   })) };
+  }
   if (command?.type === 'party-invite') {
     const name = String(command.name || '').trim();
     if (!name || norm(name) === norm(me.name)) return { ok: false, reason: 'Seguidor inválido' };
