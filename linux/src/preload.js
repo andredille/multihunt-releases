@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('api', {
   getData: () => ipcRenderer.invoke('data:get'),
   onShortcut: (cb) => ipcRenderer.on('shortcut', (_e, key) => cb(key)),
   appInfo: () => ipcRenderer.invoke('app:info'),
+  memoryStats: () => ipcRenderer.invoke('memory:stats'),
   reportError: (r) => ipcRenderer.send('err:report', r),
   setErrorReports: (on) => ipcRenderer.send('err:enabled', !!on),
   lic: {

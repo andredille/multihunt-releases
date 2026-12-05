@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { app } = require('electron');
+const { app, session, webContents } = require('electron');
 
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
 process.env.MULTIHUNT_TEST_PUBKEY = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
@@ -111,6 +111,35 @@ async function run() {
   await js(`toggleSuspend('a3')`);
   await sleep(500);
   ok((await js(`document.querySelectorAll('webview').length`)) === 3, 'pago: 3ª conta pode ser retomada');
+  const background = await js(`(async () => {
+    setMode('tabs'); activate('a1');
+    const pane = panes.get('a2');
+    const style = getComputedStyle(pane.el);
+    return { display: style.display, visibility: style.visibility,
+      page: await pane.wv.executeJavaScript('document.visibilityState') };
+  })()`);
+  ok(background.display !== 'none' && background.visibility === 'visible' && background.page === 'visible',
+    'conta fora de foco permanece visível para o Chromium');
+  await js(`activate('a2')`);
+  const mediaInit = `(() => {
+    const canvas = document.createElement('canvas'); canvas.width = 16; canvas.height = 16;
+    const ctx = canvas.getContext('2d'); let frame = 0;
+    window.__mhMediaTimer = setInterval(() => { ctx.fillStyle = frame++ % 2 ? '#fff' : '#000'; ctx.fillRect(0, 0, 16, 16); }, 100);
+    const video = document.createElement('video'); video.muted = true; video.srcObject = canvas.captureStream(10);
+    document.body.appendChild(video); window.__mhMediaVideo = video;
+    return video.play().then(() => true);
+  })()`;
+  const mediaStarted = await js(`panes.get('a2').wv.executeJavaScript(${JSON.stringify(mediaInit)})`);
+  await sleep(1000);
+  const mediaRead = `(() => ({ time: window.__mhMediaVideo.currentTime,
+    frames: window.__mhMediaVideo.getVideoPlaybackQuality().totalVideoFrames,
+    paused: window.__mhMediaVideo.paused }))()`;
+  const mediaBefore = await js(`panes.get('a2').wv.executeJavaScript(${JSON.stringify(mediaRead)})`);
+  await js(`activate('a1')`);
+  await sleep(2500);
+  const mediaAfter = await js(`panes.get('a2').wv.executeJavaScript(${JSON.stringify(mediaRead)})`);
+  ok(mediaStarted && !mediaAfter.paused && mediaAfter.time > mediaBefore.time + 1 &&
+    mediaAfter.frames > mediaBefore.frames, 'vídeo da conta fora de foco continua reproduzindo');
   await js(`document.querySelector('#viewMode [data-mode=pip]').click()`);
   await sleep(500);
   ok(await js(`document.body.classList.contains('pip') && document.querySelectorAll('.pane.thumb').length === 2`), 'pago: miniaturas com as 2 outras contas');
@@ -120,6 +149,30 @@ async function run() {
   await js(`document.querySelector('#viewMode [data-mode=grid]').click()`);
   await sleep(300);
   ok(await js(`document.body.classList.contains('grid')`), 'pago: grade liberada');
+  await js(`cfg.ui.gridScope='pick'; cfg.ui.gridPick=['a1']; activate('a1'); applyLayout()`);
+  const gridBackground = await js(`(async () => {
+    const pane = panes.get('a2'), style = getComputedStyle(pane.el);
+    return { display: style.display, visibility: style.visibility,
+      page: await pane.wv.executeJavaScript('document.visibilityState') };
+  })()`);
+  const gridMediaBefore = await js(`panes.get('a2').wv.executeJavaScript(${JSON.stringify(mediaRead)})`);
+  ok(webContents.getAllWebContents().some(wc => wc.getType()==='webview' &&
+    wc.session===session.fromPartition('persist:acc-a2')), 'cache identifica a sessão da conta aberta');
+  await session.fromPartition('persist:acc-a2').clearCache();
+  await sleep(2500);
+  const gridMediaAfter = await js(`panes.get('a2').wv.executeJavaScript(${JSON.stringify(mediaRead)})`);
+  ok(gridBackground.display !== 'none' && gridBackground.visibility === 'visible' &&
+    gridBackground.page === 'visible' && !gridMediaAfter.paused &&
+    gridMediaAfter.frames > gridMediaBefore.frames, 'limpeza do cache mantém vídeo da conta em segundo plano ativo');
+  const memory=await js(`window.api.memoryStats()`);
+  ok(memory.openAccounts>=2 && memory.processes>0 && memory.ramMb>0,
+    'diagnóstico mede RAM e cache das contas abertas');
+  await js(`void showHelp(); true`);
+  await sleep(250);
+  ok(await js(`document.getElementById('memoryStats')?.textContent.includes('cache HTTP')`),
+    'opções mostram o uso de memória e cache');
+  await js(`document.getElementById('modalCancel').click()`);
+  await js(`cfg.ui.gridScope='group'; applyLayout()`);
   ok(log.includes('/api/app/premium'), 'pago: módulo premium baixado do servidor');
   const statusSync=await js(`window.api.lic.syncStatus([{key:'acc-a1',name:'Hero',state:'hunting'}])`);
   ok(statusSync.status===200 && global.MH_STATUS_BODY?.license && global.MH_STATUS_BODY.full===true &&
@@ -189,20 +242,33 @@ async function run() {
         if(key==='getURL')return ()=> 'https://huntera.com.br/game';
         if(key==='executeJavaScript')return code => {
           if(code.includes('bridge?.snapshot')) return Promise.resolve({ready:true,logged:true,name:id,vocation:'druid',
-            level:80,health:100,maxHealth:100,mana:100,maxMana:100,staminaMs:43200000,staminaDraining:false,
-            skills:{},actionBar:[],knownSpells:[],equipment:{},hunt:null});
+            level:80,health:100,maxHealth:100,mana:100,maxMana:100,staminaMs:43200000,staminaDraining:!!(window.__ahPhaseMode&&window.__ahBestActive),
+            skills:{},actionBar:[],knownSpells:[],equipment:{},hunt:window.__ahPhaseMode&&window.__ahBestActive?{id:'rat-hunt'}:null});
           if(code.includes('"type":"catalog"')) return Promise.resolve({ok:true,hunts:window.__ahBestMode ? [
             {id:'rat-hunt',name:'Rat Cellars',tiers:[{index:0,name:'Cautious',monsterCount:2}],monsters:[{id:'rat',name:'Rat',req:2500,elements:{fire:40,ice:-30}}]},
             {id:'spider-hunt',name:'Spider Nest',tiers:[{index:0,name:'Cautious',monsterCount:2}],monsters:[{id:'spider',name:'Spider',req:2500,elements:{}}]}
           ] : [{id:'rat-hunt',name:'Rat Cellars',tiers:[{index:0,name:'Cautious',monsterCount:2}]}]});
           if(code.includes('"type":"roster"')) return Promise.resolve({ok:true,characters:[{id,name:id,level:100}]});
-          if(code.includes('"type":"status"')) return Promise.resolve({ok:true,character:id,playerId:id,inHunt:false,
+          if(code.includes('"type":"status"')) return Promise.resolve({ok:true,character:id,playerId:id,inHunt:!!(window.__ahPhaseMode&&window.__ahBestActive),
             party:window.__ahPartyMode && id!=='a3' ? {leaderId:'a1',members:[{id:'a1',name:'a1'},{id:'a2',name:'a2'}]} : null,dispatch:[]});
-          if(code.includes('"type":"bestiary"')) return Promise.resolve({ok:true,character:id,kills:{rat:2500,spider:0}});
+          if(code.includes('"type":"bestiary"')) return Promise.resolve({ok:true,character:id,kills:{rat:window.__ahPhaseMode?window.__ahPhaseKills:2500,spider:0},stages:{rat:0}});
+          if(code.includes('"type":"bestiary-leave"')) {
+            window.__ahBestLeft=true; window.__ahBestActive=false;
+            AutoHuntAlpha.record(id,{logged:true,name:id,staminaMs:43200000,health:100,level:100,hunt:null,staminaDraining:false});
+            return Promise.resolve({ok:true,sent:true});
+          }
           if(code.includes('"type":"attack-snapshot"')) return Promise.resolve({ok:true,character:id,slots:window.__ahAttackSlots,
             level:80,vocation:'druid',magicLevel:20,knownSpells:['flame-strike','ice-strike'],availableRunes:[]});
           if(code.includes('"type":"attack-tune"')) { window.__ahAttackSlots[6].spellId='ice-strike'; (window.__ahAttackChanges ||= []).push(6); return Promise.resolve({ok:true,sent:1}); }
-          if(code.includes('"type":"start-hunt"')) { (window.__ahStarts ||= []).push(code.includes('"huntId":"spider-hunt"')?'spider-hunt':'rat-hunt'); return Promise.resolve({ok:true,sent:true}); }
+          if(code.includes('"type":"start-hunt"')) {
+            const hunt=code.includes('"huntId":"spider-hunt"')?'spider-hunt':'rat-hunt';
+            (window.__ahStarts ||= []).push(hunt);
+            if(window.__ahPhaseMode&&hunt==='rat-hunt') {
+              window.__ahBestActive=true;
+              AutoHuntAlpha.record(id,{logged:true,name:id,staminaMs:43200000,health:100,level:100,hunt:{id:'rat-hunt'},staminaDraining:true});
+            }
+            return Promise.resolve({ok:true,sent:true});
+          }
           if(code.includes('"type":"party-follow-leader"')) return Promise.resolve({ok:true,sent:true});
           return Promise.resolve({ok:false,reason:'mock sem comando'});
         };
@@ -274,7 +340,30 @@ async function run() {
   await sleep(500);
   ok(await js(`window.__ahStarts.includes('spider-hunt')`),
     'Auto Hunt: bestiário concluído muda para a próxima caçada antes de iniciar');
+  await js(`(() => { AutoHuntAlpha.stop(); window.__ahPhaseMode=true; window.__ahPhaseKills=2499;
+    window.__ahBestActive=false; window.__ahBestLeft=false; window.__ahStarts=[];
+    cfg.autoHuntProfiles=[{id:'phase1',name:'Fase',mode:'solo',leaderId:'a1',followers:[],huntId:'rat-hunt',tier:0,
+      goal:'bestiary',bestiaryConfigured:true,bestiaryHunts:['rat-hunt','spider-hunt'],tuneAttacks:false,
+      characters:{a1:{primary:'a1',alternate:''}},afterStamina:'pause',trainingSkill:'auto'}];
+    document.getElementById('autoHuntToggle').click(); document.getElementById('ahRefresh').click(); })()`);
+  await sleep(350);
+  await js(`document.getElementById('ahStart').click()`);
+  await sleep(3000);
+  ok(await js(`window.__ahStarts.includes('rat-hunt') && !window.__ahBestLeft`),
+    'Auto Hunt: fase pendente inicia a caçada e permanece nela');
+  await js(`(() => { window.__ahPhaseKills=2501; window.__ahRealNow=Date.now; window.__ahOffset=31000;
+    Date.now=()=>window.__ahRealNow()+window.__ahOffset; return true; })()`);
+  for (let attempt=0; attempt<4 && !await js(`window.__ahBestLeft`); attempt++) {
+    await sleep(2600);
+    await js(`window.__ahOffset+=31000`);
+  }
+  await js(`Date.now=window.__ahRealNow; delete window.__ahRealNow;`);
+  ok(await js(`window.__ahBestLeft`), 'Auto Hunt: fase concluída solicita saída da caçada ativa');
+  for (let attempt=0; attempt<4 && !await js(`window.__ahStarts.includes('spider-hunt')`); attempt++) await sleep(2600);
+  ok(await js(`window.__ahStarts.includes('spider-hunt')`),
+    'Auto Hunt: após a saída confirmada inicia a próxima caçada');
   await js(`(() => { AutoHuntAlpha.stop(); window.__ahAttackChanges=[];
+    delete window.__ahPhaseMode; delete window.__ahPhaseKills; delete window.__ahBestActive; delete window.__ahBestLeft;
     window.__ahAttackSlots=Array.from({length:8},()=>null);
     window.__ahAttackSlots[0]={spellId:'intense-healing',conditions:[{subject:'player'}]};
     window.__ahAttackSlots[6]={spellId:'flame-strike',conditions:[{subject:'target'}]};

@@ -113,11 +113,34 @@ test('catálogo identifica monstros do bestiário e progresso por personagem', (
   const { root } = game({
     huntCatalog: () => [{ id:'rats',name:'Rats',tiers:[{name:'A'}],monsters:[{bestiaryId:'rat',name:'Rat',elements:{fire:-20}}] }],
     cyclopediaCatalog: () => ({ monsters:[{id:'rat',name:'Rat',killsRequired:2500}] }),
-    bestiaryProgress: () => ({ kills:{rat:1100},killsRequired:2500 })
+    bestiaryProgress: () => ({ kills:{rat:1100},stages:{rat:0},killsRequired:2500 })
   });
   assert.deepEqual(command({type:'catalog'},root).hunts[0].monsters[0],
     {id:'rat',name:'Rat',req:2500,elements:{fire:-20}});
   assert.deepEqual(command({type:'bestiary'},root).kills,{rat:1100});
+  assert.deepEqual(command({type:'bestiary'},root).stages,{rat:0});
+});
+
+test('catálogo sem ciclopédia solicita leitura e não inventa meta de abates', () => {
+  let requests=0;
+  const {root}=game({huntCatalog:()=>[{id:'rats',name:'Rats',tiers:[{name:'A'}],monsters:[{bestiaryId:'rat',name:'Rat'}]}],
+    requestCyclopedia:()=>requests++});
+  assert.equal(command({type:'catalog'},root).hunts[0].monsters[0].req,null);
+  assert.equal(requests,1);
+});
+
+test('saída por fase exige personagem, caçada e liderança confirmados', () => {
+  const {root,sent}=game({instance:()=>({scenarioId:'rats'}),inHunt:()=>true,
+    leaveHunt:()=>sent.push(['leave'])});
+  assert.equal(command({type:'bestiary-leave',character:'Other',huntId:'rats'},root).ok,false);
+  assert.equal(command({type:'bestiary-leave',character:'Leader',huntId:'spiders'},root).ok,false);
+  assert.deepEqual(sent,[]);
+  assert.equal(command({type:'bestiary-leave',character:'Leader',huntId:'rats'},root).sent,true);
+  assert.deepEqual(sent,[['leave']]);
+  const follower=game({instance:()=>({scenarioId:'rats'}),inHunt:()=>true,
+    party:()=>({leaderId:2,members:[{id:1,name:'Leader'},{id:2,name:'Other'}]}),
+    leaveHunt:()=>assert.fail('seguidor não pode sair')});
+  assert.equal(command({type:'bestiary-leave',character:'Leader',huntId:'rats'},follower.root).ok,false);
 });
 
 test('ajuste da barra bloqueia slots defensivos e preserva condições dos ataques', () => {

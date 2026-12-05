@@ -1,9 +1,10 @@
 // Processo principal do Electron: cria a janela, guarda a configuração
 // e cuida das sessões isoladas (uma "partition" por conta).
-const { app, BrowserWindow, ipcMain, session, shell, Menu, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, Menu, clipboard, webContents } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const License = require('./license');
+const { createCacheMaintenance } = require('./cache-maintenance');
 
 // Migração: a versão anterior se chamava "Idle Multicontas" e guardava logins/config em outra pasta.
 // Na primeira execução do MultiHunt, copia tudo (inclusive as sessões logadas) para a pasta nova.
@@ -53,6 +54,8 @@ process.on('unhandledRejection', (e) => { Errors.report('main', e && (e.message 
 app.on('child-process-gone', (_e, d) => { if (d.reason !== 'clean-exit' && d.reason !== 'killed') Errors.report('main', `processo ${d.type} parou: ${d.reason}`, null, { exitCode: d.exitCode, name: d.name || null }); });
 
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
+const isSessionActive = ses => webContents.getAllWebContents().some(wc =>
+  !wc.isDestroyed() && wc.getType() === 'webview' && wc.session === ses);
 
 function loadConfig() {
   try {
@@ -202,6 +205,19 @@ ipcMain.on('err:report', (_e, r) => {
 });
 ipcMain.on('err:enabled', (_e, v) => Errors.setEnabled(v));
 ipcMain.handle('app:info', () => ({ version: (global.MULTIHUNT && global.MULTIHUNT.version) || app.getVersion(), shell: app.getVersion(), site: License.site }));
+ipcMain.handle('memory:stats', async () => {
+  const metrics = app.getAppMetrics();
+  const ramMb = Math.round(metrics.reduce((sum, row) => sum + (row.memory?.workingSetSize || 0), 0) / 1024);
+  let cacheBytes = 0, openAccounts = 0;
+  for (const account of loadConfig()?.accounts || []) {
+    if (!/^[a-z0-9_-]{1,64}$/i.test(String(account.id || ''))) continue;
+    const ses = session.fromPartition(`persist:acc-${account.id}`);
+    if (!isSessionActive(ses)) continue;
+    openAccounts++;
+    try { cacheBytes += await ses.getCacheSize(); } catch {}
+  }
+  return { ramMb, cacheMb: Math.round(cacheBytes / (1024 * 1024)), openAccounts, processes: metrics.length };
+});
 License.onChange((st) => { if (win && !win.isDestroyed()) win.webContents.send('lic:changed', st); });
 
 // O app NÃO observa a rede das abas do jogo (sem depurador, sem captura de requisições):
@@ -224,7 +240,15 @@ ipcMain.handle('shell:openExternal', (_e, url) => {
 
 app.setAppUserModelId('br.multihunt.app'); // ícone e notificações corretos no Windows
 app.on('second-instance', () => { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } });
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  createWindow();
+  const cache = createCacheMaintenance({
+    accounts: () => License.state().status === 'in' ? loadConfig()?.accounts : [],
+    sessionFor: partition => session.fromPartition(partition),
+    isActive: isSessionActive
+  });
+  setInterval(() => { void cache.tick().catch(() => {}); }, 60_000).unref?.();
+});
 // Ao fechar normalmente, avisa o servidor (assim o Telegram não manda "o MultiHunt ficou offline").
 let byeSent = false;
 app.on('before-quit', (e) => {

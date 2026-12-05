@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { chooseBestiaryHunt, planAttacks } = require('../src/autohunt-planner.js');
+const { chooseBestiaryHunt, phaseTarget, planAttacks } = require('../src/autohunt-planner.js');
 const db = require('../src/data/spells.json');
 
 test('bestiário mantém a caçada até todos os monstros e personagens alcançarem 2.500', () => {
@@ -24,6 +24,37 @@ test('bestiário mantém a caçada até todos os monstros e personagens alcança
 test('primeira fase acima de 2.500 também precisa terminar', () => {
   const h=[{id:'boss',name:'Boss',monsters:[{id:'b',name:'Boss',req:5000}]}];
   assert.equal(chooseBestiaryHunt(['boss'],h,[{character:'A',kills:{b:3000}}],'boss').left[0].target,5000);
+});
+
+test('meta da fase atual fica fixa ao ultrapassar o limite', () => {
+  const hunts=[{id:'rats',name:'Rats',monsters:[{id:'rat',name:'Rat',req:2500}]},
+    {id:'spiders',name:'Spiders',monsters:[{id:'spider',name:'Spider',req:1000}]}];
+  const progress=[{character:'A',kills:{rat:2499,spider:0},stages:{rat:0}}], targets=new Map();
+  assert.equal(chooseBestiaryHunt(['rats','spiders'],hunts,progress,'rats',targets).left[0].target,2500);
+  progress[0].kills.rat=2501;
+  assert.equal(chooseBestiaryHunt(['rats','spiders'],hunts,progress,'rats',targets).hunt.id,'spiders');
+  assert.equal(chooseBestiaryHunt(['rats','spiders'],hunts,progress,'rats',targets).left[0].target,1000);
+});
+
+test('personagem já na segunda fase termina essa fase antes de trocar', () => {
+  const hunts=[{id:'rats',name:'Rats',monsters:[{id:'rat',name:'Rat',req:2500}]},
+    {id:'spiders',name:'Spiders',monsters:[{id:'spider',name:'Spider',req:1000}]}];
+  const progress=[{character:'A',kills:{rat:3000,spider:0},stages:{rat:0}}],targets=new Map();
+  assert.deepEqual(phaseTarget(hunts[0].monsters[0],3000,0),{phase:1,target:7500});
+  assert.equal(chooseBestiaryHunt(['rats','spiders'],hunts,progress,'rats',targets).left[0].target,7500);
+  progress[0].kills.rat=7501;
+  assert.equal(chooseBestiaryHunt(['rats','spiders'],hunts,progress,'rats',targets).hunt.id,'spiders');
+});
+
+test('fase desbloqueada pelo jogo prevalece quando está adiante dos abates', () => {
+  const monster={id:'rat',name:'Rat',req:2500};
+  assert.deepEqual(phaseTarget(monster,3000,1),{phase:2,target:17500});
+  assert.deepEqual(phaseTarget(monster,2500,0),{phase:0,target:2500});
+});
+
+test('sem requisito real do monstro, bestiário não presume 2.500', () => {
+  const hunts=[{id:'unknown',name:'Unknown',monsters:[{id:'x',name:'X',req:null}]}];
+  assert.match(chooseBestiaryHunt(['unknown'],hunts,[{character:'A',kills:{}}],'unknown').error,/catálogo/i);
 });
 
 test('ajuste só troca ataque depois do sexto slot e preserva defesa', () => {
