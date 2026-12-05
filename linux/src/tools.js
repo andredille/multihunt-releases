@@ -426,6 +426,22 @@ const Tools = (() => {
   const bridgeReady = new Map(); // accId -> hora do último resumo
   const bossAsked = new Map();
   let bridgeTicks = 0;
+  let bridgeRequest = null;
+
+  function ensureBridge() {
+    if (DB?.bridge) return Promise.resolve(true);
+    if (!DB || !Lic.pro) return Promise.resolve(false);
+    if (bridgeRequest) return bridgeRequest;
+    let timer;
+    const request = Promise.resolve().then(() => window.api.lic.premium()).then(code => {
+      if (typeof code === 'string' && code) DB.bridge = code;
+      return !!DB.bridge;
+    }).catch(() => false);
+    bridgeRequest = Promise.race([request, new Promise(resolve => {
+      timer = setTimeout(() => resolve(false), 12000);
+    })]).finally(() => { clearTimeout(timer); bridgeRequest = null; });
+    return bridgeRequest;
+  }
 
   async function bridgeTick() {
     if (!DB || !DB.bridge || !cfg) { window.AutoHuntAlpha?.record(null,null); window.HuntDiagnostics?.record(null, null, "bridge-unavailable"); return; }
@@ -971,8 +987,8 @@ const Tools = (() => {
     }
     if (typeof Chars !== 'undefined') { Chars.bindSide(); Chars.renderSide(); setInterval(Chars.renderSide, 5000); }
     // módulo que lê o jogo: vem do servidor só para o plano pago (fica só na memória)
-    DB.bridge = await window.api.lic.premium();
-    const retry = setInterval(async () => { if (DB.bridge) return clearInterval(retry); DB.bridge = await window.api.lic.premium(); }, 60000);
+    void ensureBridge();
+    const retry = setInterval(() => { if (DB.bridge) return clearInterval(retry); void ensureBridge(); }, 60000);
     document.getElementById('btnToolHunt').onclick = () => open('hunt');
     document.getElementById('btnToolAuction').onclick = () => open('auction');
     document.getElementById('btnToolChars').onclick = () => open('accounts');
@@ -1003,7 +1019,7 @@ const Tools = (() => {
     }
   }
 
-  return { flushHunts, init, render, refreshHeads, autoSet, slug, get tab() { return tab; }, EL, EL_NAME, EL_ICON, VOC, fmt, setLabel, parsePage, huntAnalysis, recommend, T, mon, _db: () => DB };
+  return { flushHunts, init, ensureBridge, render, refreshHeads, autoSet, slug, get tab() { return tab; }, EL, EL_NAME, EL_ICON, VOC, fmt, setLabel, parsePage, huntAnalysis, recommend, T, mon, _db: () => DB };
 })();
 
 // Inicia quando a interface principal terminar de carregar (independe da ordem dos scripts).

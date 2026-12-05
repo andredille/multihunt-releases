@@ -1,2 +1,2 @@
-MultiHunt Linux 1.2.30: o Auto Hunt tenta novamente carregar as caçadas quando a leitura do jogo ainda não está pronta. A lista se atualiza automaticamente ao abrir o painel.
+MultiHunt Linux 1.2.31: a leitura premium inicia em segundo plano; Atualizar caçadas pode tentar conectá-la novamente. O diagnóstico registra o estado mesmo quando a ponte não responde.
 

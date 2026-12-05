@@ -205,7 +205,7 @@
       const p = current(), ids = p.mode==='solo'?idsOf(p):[p.leaderId], profileId = p.id;
       if (!ids.length) { message = 'Escolha uma conta'; fillCatalog(); render(); return; }
       message = 'Lendo caçadas…'; render();
-      try { if (Tools._db()?.bridge) await Tools.bridgeTick(); } catch {}
+      try { await Tools.ensureBridge?.(); if (Tools._db()?.bridge) await Tools.bridgeTick(); } catch {}
       let failed = false;
       for (const id of ids) {
         const out=await game(id,{type:'catalog'});
