@@ -20,7 +20,9 @@
     probing=true;
     try{
       const db=typeof Tools!=='undefined' ? Tools._db?.() : null;
+      if(root.__mhToolsInitError)d.record(null,null,'tools-init-error');
       if(!db){d.record(null,null,'tools-not-ready');return;}
+      if(root.__mhToolsDataState==='error')d.record(null,null,'data-load-error');
       if(!db.bridge){d.record(null,null,'bridge-code-missing');return;}
       const list=typeof cfg!=='undefined' && Array.isArray(cfg.accounts) ? cfg.accounts : [];
       if(!list.length){d.record(null,null,'no-accounts');return;}
