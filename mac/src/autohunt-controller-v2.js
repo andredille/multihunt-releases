@@ -304,7 +304,8 @@
       inviteAt:new Map(), inviteTries:new Map(), following:new Set(), stage:0, switching:null,
       afterStamina:spec.afterStamina, trainingSkill:spec.trainingSkill, goal:p.goal||'normal',
       bestiaryHunts:(p.bestiaryHunts||[]).slice(), tuneAttacks:!!p.tuneAttacks, autoDispatch:p.autoDispatch!==false,
-      bestCheckedStartAt:null, bestSelected:already, attackKey:null, attackDone:new Set(), attackPending:new Map(),
+      bestCheckedStartAt:null, bestSelected:already, bestTargets:new Map(), bestCheckAt:0, bestLeaveAt:0,
+      attackKey:null, attackDone:new Set(), attackPending:new Map(),
       statusTimeouts:new Set(), inventoryWarning:new Map(), dispatchRuns:new Map(), membership:new Map(), message:'Preparando caçada…' };
     for (const id of ids) r.report.record(personKey(id,names.get(id)), snap(id));
     r.report.event(null, already ? 'Auto Hunt assumiu caçada em andamento' : 'Auto Hunt iniciado', 'start');
@@ -452,17 +453,27 @@
     r.huntName=(catalogs.get(r.leaderId)||[]).find(h=>h.id===r.huntId)?.name||r.huntId;
     r.engine.stop('Troca de personagem'); r.engine=root.createAutoHuntEngine({huntId:r.huntId,tier:r.tier,partySize:r.ids.length}); r.engine.start();
     r.started=false; r.seenActive=false; r.adopting=false; r.lastStartAt=0; r.inviteAt.clear(); r.inviteTries.clear(); r.following.clear(); r.dispatchRuns.clear();
-    r.bestSelected=false; r.bestCheckedStartAt=null; r.attackKey=null; r.attackDone.clear(); r.attackPending.clear();
+    r.bestSelected=false; r.bestCheckedStartAt=null; r.bestTargets.clear(); r.bestCheckAt=0;
+    r.bestLeaveAt=0; r.attackKey=null; r.attackDone.clear(); r.attackPending.clear();
     r.justSwitched=true;
     for (const id of r.ids) r.report.record(personKey(id,r.names.get(id)),snap(id));
     say(r,`${r.huntName}: personagens alternados`); return true;
   }
-  async function selectBestiary(r) {
-    const list=catalogs.get(r.leaderId)||[];
+  async function readBestiary(r) {
+    let list=catalogs.get(r.leaderId)||[];
+    if (r.bestiaryHunts.some(huntId => list.find(h=>h.id===huntId)?.monsters?.some(m=>!Number.isFinite(Number(m.req))||Number(m.req)<=0))) {
+      const refreshed=await game(r.leaderId,{type:'catalog'});
+      if (refreshed.ok && Array.isArray(refreshed.hunts)) {
+        catalogs.set(r.leaderId,refreshed.hunts.filter(h=>h.id&&h.name&&h.tiers?.length));
+        list=catalogs.get(r.leaderId);
+      }
+      if (r.bestiaryHunts.some(huntId => list.find(h=>h.id===huntId)?.monsters?.some(m=>!Number.isFinite(Number(m.req))||Number(m.req)<=0)))
+        return {error:'Aguardando catálogo do bestiário'};
+    }
     const progress=[];
     for (const id of r.ids) {
       const out=await game(id,{type:'bestiary'});
-      if (!out.ok || out.character!==r.names.get(id)) { stop(r,`Pausado: ${out.reason||'bestiário do personagem mudou'}`); return false; }
+      if (!out.ok || out.character!==r.names.get(id)) return {error:out.reason||'bestiário do personagem mudou'};
       progress.push(out);
     }
     const eligible=list.filter(h=>{
@@ -472,11 +483,18 @@
         return level==null || level>=req;
       });
     });
-    const choice=root.AutoHuntPlanner.chooseBestiaryHunt(r.bestiaryHunts,eligible,progress,r.huntId);
-    if (choice.error) { stop(r,`Pausado: ${choice.error}`); return false; }
+    return root.AutoHuntPlanner.chooseBestiaryHunt(r.bestiaryHunts,eligible,progress,r.huntId,r.bestTargets);
+  }
+  async function selectBestiary(r) {
+    const choice=await readBestiary(r);
+    if (choice.error) {
+      if (choice.error==='Aguardando catálogo do bestiário') say(r,choice.error);
+      else stop(r,`Pausado: ${choice.error}`);
+      return false;
+    }
     if (choice.complete) { stop(r,'Bestiário concluído nas caçadas escolhidas'); return false; }
     r.bestSummary=`${choice.hunt.name}: ${choice.left.length} meta(s) pendente(s) · `+
-      choice.left.slice(0,4).map(x=>`${x.character} · ${x.monster} ${fmt(x.kills)}/${fmt(x.target)}`).join(' · ');
+      choice.left.slice(0,4).map(x=>`${x.character} · ${x.monster} (fase ${x.phase}) ${fmt(x.kills)}/${fmt(x.target)}`).join(' · ');
     if (choice.hunt.id!==r.huntId) {
       r.report.event(null,`Bestiário: ${r.huntName} concluída; próxima caçada ${choice.hunt.name}`,'bestiary');
       r.huntId=choice.hunt.id; r.huntName=choice.hunt.name;
@@ -631,6 +649,28 @@
       if (r.seenActive&&!leader.hunt&&ending?.huntId===r.huntId&&ending.endedAt!=null&&ending.endedAt!==r.lastReportAt) {
         r.lastReportAt=ending.endedAt; r.report.finish(personKey(r.leaderId,r.names.get(r.leaderId)),ending);
         r.report.event(null,`${r.names.get(r.leaderId)}: caçada encerrada (${ending.reason||'motivo desconhecido'})`,'end');
+      }
+      if (r.goal==='bestiary' && r.bestLeaveAt) {
+        if (snaps.some(s=>s.hunt||s.staminaDraining)) {
+          say(r,'Bestiário: aguardando saída da caçada'); return;
+        }
+        r.engine.stop('Fase do bestiário concluída');
+        r.engine=root.createAutoHuntEngine({huntId:r.huntId,tier:r.tier,partySize:r.ids.length}); r.engine.start();
+        r.started=false; r.seenActive=false; r.bestSelected=false; r.bestLeaveAt=0;
+      }
+      if (r.goal==='bestiary' && leader.hunt && Date.now()-r.bestCheckAt>=30000) {
+        r.bestCheckAt=Date.now();
+        const choice=await readBestiary(r);
+        if (choice.error) { say(r,`Aguardando leitura do bestiário: ${choice.error}`); return; }
+        if (choice.complete || choice.changed) {
+          const out=await game(r.leaderId,{type:'bestiary-leave',character:r.names.get(r.leaderId),huntId:r.huntId});
+          if (!out.ok) { say(r,`Bestiário: ${out.reason}`); return; }
+          r.bestLeaveAt=Date.now();
+          r.report.event(null,`Fase do bestiário concluída em ${r.huntName}; saída solicitada`,'bestiary');
+          say(r,'Bestiário: saindo da caçada para avançar'); return;
+        }
+        r.bestSummary=`${choice.hunt.name}: ${choice.left.length} meta(s) pendente(s) · `+
+          choice.left.slice(0,4).map(x=>`${x.character} · ${x.monster} (fase ${x.phase}) ${fmt(x.kills)}/${fmt(x.target)}`).join(' · ');
       }
       if (r.started) {
         const state=r.engine.tick({...leader,premium:statuses[0].premium,huntReport:ending});

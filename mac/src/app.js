@@ -817,7 +817,7 @@ const SHORTCUTS = [
 ];
 async function showHelp() {
   const chk = (k, label, hint) => `<label class="opt"><input type="checkbox" name="${k}" ${cfg.ui[k] ? 'checked' : ''}> <span><b>${label}</b><br><span class="hint">${hint}</span></span></label>`;
-  const f = await modal({
+  const pending = modal({
     title: 'Atalhos e opções',
     body: `<table class="mini keys">${SHORTCUTS.map(([k, d]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(d)}</td></tr>`).join('')}</table>
       <h4 style="margin:12px 0 4px">Opções</h4>
@@ -826,9 +826,15 @@ async function showHelp() {
       <label class="opt"><span><b>Quadros por segundo da conta em foco</b><br><span class="hint">Menos quadros = computador mais frio. As outras contas visíveis desenham a 15 e as escondidas quase não desenham (continuam caçando).</span></span>
         <select name="fps">${[20, 30, 45, 60].map((n) => `<option value="${n}" ${(cfg.ui.fps || 30) === n ? 'selected' : ''}>${n}${n === 30 ? ' (padrão)' : ''}</option>`).join('')}</select></label>
       ${chk('errorReports', 'Enviar relatórios de erro', 'Quando algo falha, o app envia a mensagem técnica do erro (sem senhas nem dados do jogo) para corrigirmos.')}
+      <p class="hint" id="memoryStats">Calculando uso de memória…</p>
       <p><button type="button" class="link" id="helpTour">Ver o tutorial rápido de novo</button></p>`,
     ok: 'Salvar'
   });
+  window.api.memoryStats().then(stats => {
+    const el = $('#memoryStats');
+    if (el) el.textContent = `Uso aproximado: ${stats.ramMb} MB de RAM em ${stats.processes} processos · ${stats.cacheMb} MB de cache HTTP · ${stats.openAccounts} conta(s) aberta(s).`;
+  }).catch(() => { const el=$('#memoryStats'); if (el) el.textContent='Uso de memória indisponível'; });
+  const f = await pending;
   if (!f) return;
   for (const k of ['focusAudio', 'lite', 'errorReports']) cfg.ui[k] = f.get(k) === 'on';
   cfg.ui.fps = Number(f.get('fps')) || 30;

@@ -1,2 +1,1 @@
-MultiHunt Mac 1.2.32: os painéis e o Auto Hunt iniciam mesmo quando a leitura dos dados locais demora ou falha; o diagnóstico informa falhas de inicialização.
-
+MultiHunt 1.2.33: Auto Hunt acompanha a fase real do bestiário e muda de caçada após concluir a meta dos personagens selecionados. O app limita o cache de recursos das contas sem apagar logins ou interromper as lives.
