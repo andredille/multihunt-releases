@@ -973,8 +973,18 @@ const Tools = (() => {
 
   function refreshHeads() { cfg.accounts.forEach((a) => updatePaneHead(a)); syncToolbar(); }
 
-  async function init() {
-    DB = await window.api.getData();
+  function init() {
+    if (window.__mhToolsReady) return;
+    // O carregamento dos dados locais nunca pode impedir os botões e a leitura do jogo.
+    DB ||= { monsters: {}, spells: { ataque: [], runas: [], defesa: [], curas_condicao: {} }, bridge: null };
+    window.__mhToolsDataState = 'loading';
+    void Promise.resolve().then(() => window.api.getData()).then(data => {
+      if (!data || !data.monsters || !data.spells) throw new Error('dados locais inválidos');
+      DB.monsters = data.monsters;
+      DB.spells = data.spells;
+      window.__mhToolsDataState = 'ready';
+      if (tab) render();
+    }).catch(() => { window.__mhToolsDataState = 'error'; });
     T();
     if (!Lic.pro) {
       // plano gratuito: painéis bloqueados, nada é lido do jogo
@@ -985,7 +995,9 @@ const Tools = (() => {
       document.getElementById('btnToolAlerts').onclick = lock('A central de alertas');
       return;
     }
-    if (typeof Chars !== 'undefined') { Chars.bindSide(); Chars.renderSide(); setInterval(Chars.renderSide, 5000); }
+    if (typeof Chars !== 'undefined') {
+      try { Chars.bindSide(); Chars.renderSide(); setInterval(Chars.renderSide, 5000); } catch {}
+    }
     // módulo que lê o jogo: vem do servidor só para o plano pago (fica só na memória)
     void ensureBridge();
     const retry = setInterval(() => { if (DB.bridge) return clearInterval(retry); void ensureBridge(); }, 60000);
@@ -1023,4 +1035,6 @@ const Tools = (() => {
 })();
 
 // Inicia quando a interface principal terminar de carregar (independe da ordem dos scripts).
-if (window.appReady) Tools.init(); else window.addEventListener('app-ready', () => Tools.init(), { once: true });
+const startTools = () => { try { Tools.init(); } catch { window.__mhToolsInitError = true; } };
+if (window.appReady) startTools(); else window.addEventListener('app-ready', startTools, { once: true });
+setTimeout(() => { if (window.appReady && !window.__mhToolsReady) startTools(); }, 5000);
