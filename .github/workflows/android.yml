@@ -8,10 +8,10 @@
 # Segredo do repositório: RELEASE_HOOK_SECRET (o mesmo do Lovable Cloud).
 # A chave de assinatura do APK é criada na primeira publicação e guardada no site (/api/ci/android-key);
 # as próximas usam a mesma chave, senão o Android não instala a atualização por cima.
-name: Publicar Android
+name: Publicar Android tester
 on:
   push:
-    branches: [upload-android]
+    branches: [tester-android]
 permissions:
   contents: write
 jobs:
@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: upload-android
+          ref: tester-android
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           VER=$(tr -d '[:space:]' < ../VERSION)
-          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION inválida: $VER"; exit 1; }
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION inválida: $VER"; exit 1; }
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease -PmhVersion="$VER"
           mkdir -p ../files
@@ -99,26 +99,11 @@ jobs:
           VER=$(tr -d '[:space:]' < VERSION)
           cd files && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
           # --latest=false: o link "latest" continua apontando para o app do Windows
-          gh release create "android-v$VER" * --repo "$GITHUB_REPOSITORY" --target main \
-            --title "MultiHunt Android $VER" --notes-file ../NOTES.md --latest=false
-      - name: Avisar o site (atualização automática)
-        if: env.DRY == '0'
-        run: |
-          set -euo pipefail
-          VER=$(tr -d '[:space:]' < VERSION)
-          F="files/MultiHunt-$VER.apk"
-          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          CODE=$("$BT/aapt" dump badging "$F" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
-          test -n "$CODE" || { echo "Não foi possível ler o versionCode do APK"; exit 1; }
-          jq -n --arg v "$VER" --argjson c "$CODE" --rawfile notes NOTES.md \
-            --arg u "https://github.com/$GITHUB_REPOSITORY/releases/download/android-v$VER/MultiHunt-$VER.apk" \
-            --arg s "$(sha256sum "$F" | cut -d' ' -f1)" --argjson z "$(stat -c%s "$F")" \
-            '{platform:"android", version:$v, versionCode:$c, notes:$notes, apkUrl:$u, apkSha256:$s, apkSize:$z}' > payload.json
-          curl -fsS -X POST "$SITE/api/webhooks/release" -H "authorization: Bearer ${HOOK_SECRET}" -H "content-type: application/json" --data @payload.json
+          gh release create "android-tester-v$VER" * --repo "$GITHUB_REPOSITORY" --target main \
+            --title "MultiHunt Android $VER" --notes-file ../NOTES.md --prerelease --latest=false
       - name: Limpar
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           rm -f "$RUNNER_TEMP/release.p12"
-          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/upload-android" || true
