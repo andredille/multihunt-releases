@@ -195,6 +195,7 @@ ipcMain.handle('lic:auction', (_e, action, extra) => License.auction(String(acti
 ipcMain.handle('lic:drops', (_e, action, extra) => License.drops(String(action || ''), extra && typeof extra === 'object' ? extra : {}));
 ipcMain.handle('lic:syncStatus', (_e, chars) => License.syncStatus(chars));
 ipcMain.handle('lic:syncCatalog', (_e, action, extra) => License.syncCatalog(String(action || ''), extra && typeof extra === 'object' ? extra : {}));
+ipcMain.handle('lic:autoHuntLog', (_e, events) => License.autoHuntLog(events));
 ipcMain.handle('lic:referrals', () => License.referrals());
 ipcMain.handle('win:focus', () => { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } return true; });
 ipcMain.handle('clip:write', (_e, text) => { clipboard.writeText(String(text || '').slice(0, 5000)); return true; });

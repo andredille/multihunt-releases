@@ -30,7 +30,7 @@ function defaultConfig() {
     version: 1,
     groups: [g],
     accounts: [],
-    ui: { activeId: null, mode: 'tabs', gridScope: 'group', gridCols: 0, pipSize: 'm', sidebarCollapsed: false, focusAudio: false, lite: false, errorReports: true, tourDone: false }
+    ui: { activeId: null, mode: 'tabs', gridScope: 'group', gridCols: 0, pipSize: 'm', sidebarCollapsed: false, focusAudio: false, notificationSound: true, lite: false, errorReports: true, tourDone: false }
   };
 }
 
@@ -822,6 +822,7 @@ async function showHelp() {
     body: `<table class="mini keys">${SHORTCUTS.map(([k, d]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(d)}</td></tr>`).join('')}</table>
       <h4 style="margin:12px 0 4px">Opções</h4>
       ${chk('focusAudio', 'Som só da conta em foco', 'As outras contas ficam mudas; ao trocar de conta, o som acompanha.')}
+      ${chk('notificationSound', 'Som dos alertas', 'Toca um aviso quando uma notificação importante chegar. Os alertas visuais continuam ativos.')}
       ${chk('lite', 'Modo leve', 'Nas contas fora de foco, corta animações e lê o jogo com menos frequência. Bom para computadores mais fracos.')}
       <label class="opt"><span><b>Quadros por segundo da conta em foco</b><br><span class="hint">Menos quadros = computador mais frio. As outras contas visíveis desenham a 15 e as escondidas quase não desenham (continuam caçando).</span></span>
         <select name="fps">${[20, 30, 45, 60].map((n) => `<option value="${n}" ${(cfg.ui.fps || 30) === n ? 'selected' : ''}>${n}${n === 30 ? ' (padrão)' : ''}</option>`).join('')}</select></label>
@@ -836,7 +837,7 @@ async function showHelp() {
   }).catch(() => { const el=$('#memoryStats'); if (el) el.textContent='Uso de memória indisponível'; });
   const f = await pending;
   if (!f) return;
-  for (const k of ['focusAudio', 'lite', 'errorReports']) cfg.ui[k] = f.get(k) === 'on';
+  for (const k of ['focusAudio', 'notificationSound', 'lite', 'errorReports']) cfg.ui[k] = f.get(k) === 'on';
   cfg.ui.fps = Number(f.get('fps')) || 30;
   window.api.setErrorReports(cfg.ui.errorReports !== false);
   applyLayout();

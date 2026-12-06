@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('api', {
     drops: (action, extra) => ipcRenderer.invoke('lic:drops', action, extra),
     syncStatus: (chars) => ipcRenderer.invoke('lic:syncStatus', chars),
     syncCatalog: (action, extra) => ipcRenderer.invoke('lic:syncCatalog', action, extra),
+    autoHuntLog: (events) => ipcRenderer.invoke('lic:autoHuntLog', events),
     telegram: (action, extra) => ipcRenderer.invoke('lic:telegram', action, extra),
     referrals: () => ipcRenderer.invoke('lic:referrals'),
     onChange: (cb) => ipcRenderer.on('lic:changed', (_e, st) => cb(st))

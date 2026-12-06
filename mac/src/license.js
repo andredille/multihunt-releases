@@ -317,6 +317,16 @@ async function syncCatalog(action, extra) {
   } catch { return { status: 0, data: {} }; }
 }
 
+async function autoHuntLog(events) {
+  if (state.status !== 'in' || !auth?.license) return { status: 401, data: {} };
+  const d = device();
+  try {
+    return await call('/api/app/autohunt-log', { license: auth.license,
+      deviceId: d.id, platform: d.platform === 'darwin' ? 'mac' : d.platform,
+      version: d.version, events: Array.isArray(events) ? events.slice(0, 10) : [] }, 15000);
+  } catch { return { status: 0, data: {} }; }
+}
+
 async function start() {
   // a janela pode recarregar (ex.: mudança de plano): reaproveita a sessão já aberta
   if (state.status === 'in' && auth) return publicState();
@@ -326,7 +336,7 @@ async function start() {
 }
 
 module.exports = {
-  start, login, signup, logout, premium, refresh, huntSamples, huntStats, backup, restore, errorReport, telegram, auction, drops, referrals, syncStatus, syncCatalog,
+  start, login, signup, logout, premium, refresh, huntSamples, huntStats, backup, restore, errorReport, telegram, auction, drops, referrals, syncStatus, syncCatalog, autoHuntLog,
   state: publicState,
   onChange: (fn) => { listeners.push(fn); },
   site: API

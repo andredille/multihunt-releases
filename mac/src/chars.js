@@ -596,13 +596,30 @@ const Chars = (() => {
   }
   setInterval(() => { try { nightSummaryTick(); } catch {} }, 60000);
 
+  function playAlertSound() {
+    try {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) return;
+      const audio = new Context(), oscillator = audio.createOscillator(), gain = audio.createGain();
+      oscillator.type = 'sine'; oscillator.frequency.setValueAtTime(740, audio.currentTime);
+      oscillator.frequency.setValueAtTime(980, audio.currentTime + 0.13);
+      gain.gain.setValueAtTime(0.08, audio.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.28);
+      oscillator.connect(gain); gain.connect(audio.destination);
+      oscillator.start(); oscillator.stop(audio.currentTime + 0.28);
+      oscillator.onended = () => audio.close().catch(() => {});
+    } catch {}
+  }
+
   function pushAlert(accId, kind, text, important) {
     const list = alerts();
     list.unshift({ t: Date.now(), accId, kind, text, read: false });
     if (list.length > 60) list.length = 60;
     if (accId && accId !== cfg.ui.activeId) unreadAcc.add(accId);
     try {
-      const n = new Notification('MultiHunt', { body: text, silent: !important, tag: accId ? 'acc:' + accId : undefined });
+      const audible = !!important && cfg.ui.notificationSound !== false;
+      const n = new Notification('MultiHunt', { body: text, silent: !audible, tag: accId ? 'acc:' + accId : undefined });
+      if (audible) playAlertSound();
       if (accId) n.onclick = () => { try { window.api.focusWindow && window.api.focusWindow(); activate(accId); } catch {} };
     } catch {}
     if (typeof Telegram !== 'undefined') Telegram.queue(kind, text, accId);
