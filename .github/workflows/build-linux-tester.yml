@@ -24,6 +24,7 @@ jobs:
           cd linux
           npm ci
           npm run test:autohunt
+          node --test test/autohunt-telemetry.test.js
           ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./node_modules/.bin/electron test/ui-smoke.cjs
           MULTIHUNT_SMOKE_SAVED=1 MULTIHUNT_SMOKE_TOUR=1 ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./node_modules/.bin/electron test/ui-smoke.cjs
           MULTIHUNT_SMOKE_SAVED=1 MULTIHUNT_SMOKE_STALE_TOOLS=1 ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./node_modules/.bin/electron test/ui-smoke.cjs
@@ -57,5 +58,5 @@ jobs:
           (cd files && sha256sum * > SHA256SUMS.txt)
           gh release create "linux-tester-v$VER" files/* --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "MultiHunt Linux tester $VER" \
-            --notes 'Recupera páginas do jogo que exibem código e mostra o tutorial uma vez por dispositivo.' \
+            --notes 'Adiciona diagnóstico estruturado do Auto Hunt por personagem, caçada e despacho; ativa os novos campos quando o servidor anunciar suporte.' \
             --prerelease --latest=false

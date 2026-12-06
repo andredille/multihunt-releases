@@ -11,6 +11,8 @@ const Backup = (() => {
   function strip(c) {
     const x = JSON.parse(JSON.stringify(c));
     if (x.ui) delete x.ui.tourDone; // a conclusão do tutorial é local a cada dispositivo
+    delete x.autoHuntTelemetryQueue;
+    delete x.autoHuntOutsideSince;
     const t = x.tools || {};
     for (const k of ['icons', 'actionIcons', 'bossCatalog', 'huntStats', 'iconPlaceholders']) delete t[k];
     // segurança: só o endereço base de cada conta (sem parâmetros) e nada de moldes de requisição
@@ -56,6 +58,8 @@ const Backup = (() => {
     if (!ok) return;
     if (!r.data.ui) r.data.ui = {};
     r.data.ui.tourDone = cfg.ui.tourDone;
+    delete r.data.autoHuntTelemetryQueue;
+    delete r.data.autoHuntOutsideSince;
     await window.api.saveConfig(r.data);
     location.reload();
   }
