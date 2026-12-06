@@ -29,7 +29,34 @@ const server=http.createServer((req,res)=>{
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 server.listen(0,'127.0.0.1',()=>{
   process.env.MULTIHUNT_API=`http://127.0.0.1:${server.address().port}`;
-  require(path.resolve(__dirname,'../src/boot.js'));
+  if (process.env.MULTIHUNT_SMOKE_SAVED === '1') {
+    const ids = ['a1','a2','a3','a4'];
+    const characters = Object.fromEntries(ids.map((id, i) => [id, { primary: `Hero ${i + 1}` }]));
+    fs.writeFileSync(path.join(userData, 'config.json'), JSON.stringify({
+      version: 1,
+      groups: [{ id: 'g1', name: 'Geral', color: '#f0a63a', collapsed: false }],
+      accounts: ids.map((id, i) => ({ id, name: `Conta ${i + 1}`,
+        url: `${process.env.MULTIHUNT_API}/game/${id}`, groupId: 'g1' })),
+      ui: { activeId: 'a1', mode: 'grid', gridScope: 'all', tourDone: true },
+      autoHuntEnabledProfiles: ['p1'],
+      autoHuntProfiles: [{ id: 'p1', name: 'Party teste', mode: 'party',
+        leaderId: 'a1', followers: ids.slice(1), selectedAccounts: ids,
+        characters, huntId: 'test-hunt', tier: 0, goal: 'normal',
+        afterStamina: 'pause', autoDispatch: true }]
+    }));
+  }
+  if (process.env.MULTIHUNT_SMOKE_BUNDLE) {
+    const bundle = JSON.parse(fs.readFileSync(process.env.MULTIHUNT_SMOKE_BUNDLE, 'utf8'));
+    const dir = path.join(userData, 'bundles', bundle.version);
+    for (const [name, content] of Object.entries(bundle.files)) {
+      const file = path.join(dir, name);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, Buffer.from(content, 'base64'));
+    }
+    global.MULTIHUNT = { api: process.env.MULTIHUNT_API, version: bundle.version,
+      shellVersion: '1.2.2', updatedFrom: 'bundle', channel: 'production' };
+    require(path.join(dir, 'main.js'));
+  } else require(path.resolve(__dirname,'../src/boot.js'));
   run().catch(e=>{console.error('FAIL',e);app.exit(1);});
 });
 async function run(){
@@ -41,6 +68,7 @@ async function run(){
   await sleep(700);
   await js(`(()=>{const f=document.getElementById('gateLogin');f.email.value='test@example.test';f.password.value='test';f.requestSubmit();})()`);
   for(let i=0;i<100;i++){if(await js(`window.appReady===true`))break;await sleep(100);}
+  if (process.env.MULTIHUNT_SMOKE_SAVED === '1') await sleep(6500);
   const ready=await js(`window.appReady===true`);
   const before=await js(`({diag:document.getElementById('huntDiagToggle').textContent,diagHandler:typeof document.getElementById('huntDiagToggle').onclick,autoHandler:typeof document.getElementById('autoHuntToggle').onclick,exportDisabled:document.getElementById('huntDiagExport').disabled})`);
   const hit=await js(`['huntDiagToggle','huntDiagExport','autoHuntToggle'].map(id=>{const b=document.getElementById(id),r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {id,x,y,hit:document.elementFromPoint(x,y)?.id}})`);

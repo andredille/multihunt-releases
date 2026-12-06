@@ -22,3 +22,19 @@ jobs:
       - name: Clicar em Diagnóstico e Auto Hunt no Electron
         run: ./node_modules/.bin/electron test/ui-smoke.cjs
         working-directory: mac
+      - name: Repetir com quatro contas e Auto Hunt salvo
+        run: ./node_modules/.bin/electron test/ui-smoke.cjs
+        working-directory: mac
+        env:
+          MULTIHUNT_SMOKE_SAVED: '1'
+      - name: Baixar pacote Mac publicado e conferir hash
+        run: |
+          curl -fL --retry 3 -o release.bundle.json https://github.com/andredille/multihunt-releases/releases/download/mac-v1.2.34/MultiHunt-1.2.34.bundle.json
+          echo 'd8665e2d9dcef0942d468b72dafe40f37dc7c6989e7c9251b32dc4ff14c0709a  release.bundle.json' | shasum -a 256 -c -
+        working-directory: mac
+      - name: Clicar após carregar pacote da atualização publicada
+        run: ./node_modules/.bin/electron test/ui-smoke.cjs
+        working-directory: mac
+        env:
+          MULTIHUNT_SMOKE_SAVED: '1'
+          MULTIHUNT_SMOKE_BUNDLE: release.bundle.json
