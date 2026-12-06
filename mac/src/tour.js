@@ -42,9 +42,9 @@ const Tour = (() => {
     }
   }
 
-  function end() {
+  function end(completed = true) {
     $t('#tour').hidden = true;
-    if (typeof cfg !== 'undefined' && cfg) { cfg.ui.tourDone = true; save(); }
+    if (completed && typeof cfg !== 'undefined' && cfg) { cfg.ui.tourDone = true; save(); }
     window.removeEventListener('resize', place);
   }
 
@@ -60,18 +60,18 @@ const Tour = (() => {
   function bind() {
     // Um clique em qualquer controle do app encerra o tutorial e chega ao controle.
     document.addEventListener('click', (e) => {
-      if (!$t('#tour').hidden && !e.target.closest('#tour .tour-box')) end();
+      if (!$t('#tour').hidden && !e.target.closest('#tour .tour-box')) end(false);
     }, true);
     $t('#tour').addEventListener('click', (e) => {
       const b = e.target.closest('[data-tour]');
       if (!b) return;
       const a = b.dataset.tour;
-      if (a === 'skip') return end();
+      if (a === 'skip') return end(true);
       if (a === 'prev' && i > 0) i--;
-      if (a === 'next') { if (i >= list.length - 1) return end(); i++; }
+      if (a === 'next') { if (i >= list.length - 1) return end(true); i++; }
       place();
     });
-    document.addEventListener('keydown', (e) => { if (!$t('#tour').hidden && e.key === 'Escape') end(); });
+    document.addEventListener('keydown', (e) => { if (!$t('#tour').hidden && e.key === 'Escape') end(true); });
   }
 
   function init() {
