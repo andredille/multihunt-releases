@@ -48,8 +48,9 @@
               (h?.partySize != null && h.partySize !== settings.partySize)) {
             this.stop('Pausado: caçada, tier ou party diferente'); return state;
           }
-          last = h?.id ? { id: h.id, name: h.name,
-            tier: Number.isInteger(h.tier) ? h.tier : settings.tier } : null;
+          const observedId = h?.id || s.hunt?.id || settings.huntId;
+          last = observedId ? { id: observedId, name: h?.name || s.hunt?.name || null,
+            tier: Number.isInteger(h?.tier) ? h.tier : settings.tier } : null;
           remaining = Number.isFinite(s.huntSessionRemainingMs) ? s.huntSessionRemainingMs : null;
           duration = Number.isFinite(s.analyzer?.durationMs) ? s.analyzer.durationMs : null;
           lastActiveAt = now;

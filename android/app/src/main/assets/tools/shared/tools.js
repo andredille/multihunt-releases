@@ -426,22 +426,6 @@ const Tools = (() => {
   const bridgeReady = new Map(); // accId -> hora do último resumo
   const bossAsked = new Map();
   let bridgeTicks = 0;
-  let bridgeRequest = null;
-
-  function ensureBridge() {
-    if (DB?.bridge) return Promise.resolve(true);
-    if (!DB || !Lic.pro) return Promise.resolve(false);
-    if (bridgeRequest) return bridgeRequest;
-    let timer;
-    const request = Promise.resolve().then(() => window.api.lic.premium()).then(code => {
-      if (typeof code === 'string' && code) DB.bridge = code;
-      return !!DB.bridge;
-    }).catch(() => false);
-    bridgeRequest = Promise.race([request, new Promise(resolve => {
-      timer = setTimeout(() => resolve(false), 12000);
-    })]).finally(() => { clearTimeout(timer); bridgeRequest = null; });
-    return bridgeRequest;
-  }
 
   async function bridgeTick() {
     if (!DB || !DB.bridge || !cfg) { window.AutoHuntAlpha?.record(null,null); window.HuntDiagnostics?.record(null, null, "bridge-unavailable"); return; }
@@ -973,18 +957,8 @@ const Tools = (() => {
 
   function refreshHeads() { cfg.accounts.forEach((a) => updatePaneHead(a)); syncToolbar(); }
 
-  function init() {
-    if (window.__mhToolsReady) return;
-    // O carregamento dos dados locais nunca pode impedir os botões e a leitura do jogo.
-    DB ||= { monsters: {}, spells: { ataque: [], runas: [], defesa: [], curas_condicao: {} }, bridge: null };
-    window.__mhToolsDataState = 'loading';
-    void Promise.resolve().then(() => window.api.getData()).then(data => {
-      if (!data || !data.monsters || !data.spells) throw new Error('dados locais inválidos');
-      DB.monsters = data.monsters;
-      DB.spells = data.spells;
-      window.__mhToolsDataState = 'ready';
-      if (tab) render();
-    }).catch(() => { window.__mhToolsDataState = 'error'; });
+  async function init() {
+    DB = await window.api.getData();
     T();
     if (!Lic.pro) {
       // plano gratuito: painéis bloqueados, nada é lido do jogo
@@ -995,12 +969,10 @@ const Tools = (() => {
       document.getElementById('btnToolAlerts').onclick = lock('A central de alertas');
       return;
     }
-    if (typeof Chars !== 'undefined') {
-      try { Chars.bindSide(); Chars.renderSide(); setInterval(Chars.renderSide, 5000); } catch {}
-    }
+    if (typeof Chars !== 'undefined') { Chars.bindSide(); Chars.renderSide(); setInterval(Chars.renderSide, 5000); }
     // módulo que lê o jogo: vem do servidor só para o plano pago (fica só na memória)
-    void ensureBridge();
-    const retry = setInterval(() => { if (DB.bridge) return clearInterval(retry); void ensureBridge(); }, 60000);
+    DB.bridge = await window.api.lic.premium();
+    const retry = setInterval(async () => { if (DB.bridge) return clearInterval(retry); DB.bridge = await window.api.lic.premium(); }, 60000);
     document.getElementById('btnToolHunt').onclick = () => open('hunt');
     document.getElementById('btnToolAuction').onclick = () => open('auction');
     document.getElementById('btnToolChars').onclick = () => open('accounts');
@@ -1031,10 +1003,8 @@ const Tools = (() => {
     }
   }
 
-  return { flushHunts, init, ensureBridge, render, refreshHeads, autoSet, slug, get tab() { return tab; }, EL, EL_NAME, EL_ICON, VOC, fmt, setLabel, parsePage, huntAnalysis, recommend, T, mon, _db: () => DB };
+  return { flushHunts, init, render, refreshHeads, autoSet, slug, get tab() { return tab; }, EL, EL_NAME, EL_ICON, VOC, fmt, setLabel, parsePage, huntAnalysis, recommend, T, mon, _db: () => DB };
 })();
 
 // Inicia quando a interface principal terminar de carregar (independe da ordem dos scripts).
-const startTools = () => { try { Tools.init(); } catch { window.__mhToolsInitError = true; } };
-if (window.appReady) startTools(); else window.addEventListener('app-ready', startTools, { once: true });
-setTimeout(() => { if (window.appReady && !window.__mhToolsReady) startTools(); }, 5000);
+if (window.appReady) Tools.init(); else window.addEventListener('app-ready', () => Tools.init(), { once: true });

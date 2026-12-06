@@ -106,9 +106,10 @@ jobs:
         run: |
           set -euo pipefail
           VER=$(tr -d '[:space:]' < VERSION)
-          IFS=. read -r A B C <<< "$VER"
-          CODE=$((A * 10000 + B * 100 + C))
           F="files/MultiHunt-$VER.apk"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          CODE=$("$BT/aapt" dump badging "$F" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          test -n "$CODE" || { echo "Não foi possível ler o versionCode do APK"; exit 1; }
           jq -n --arg v "$VER" --argjson c "$CODE" --rawfile notes NOTES.md \
             --arg u "https://github.com/$GITHUB_REPOSITORY/releases/download/android-v$VER/MultiHunt-$VER.apk" \
             --arg s "$(sha256sum "$F" | cut -d' ' -f1)" --argjson z "$(stat -c%s "$F")" \

@@ -602,7 +602,7 @@ const Chars = (() => {
     if (list.length > 60) list.length = 60;
     if (accId && accId !== cfg.ui.activeId) unreadAcc.add(accId);
     try {
-      const n = new Notification('MultiHunt', { body: text, silent: !important, tag: accId ? 'acc:' + accId : undefined });
+      const n = new Notification('MultiHunt', { body: text, silent: !important || cfg.ui.notificationSound === false, tag: accId ? 'acc:' + accId : undefined });
       if (accId) n.onclick = () => { try { window.api.focusWindow && window.api.focusWindow(); activate(accId); } catch {} };
     } catch {}
     if (typeof Telegram !== 'undefined') Telegram.queue(kind, text, accId);

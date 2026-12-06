@@ -56,6 +56,12 @@ object Updater {
         }
     }
 
+    fun afterLogin() {
+        ready = null
+        if (busy) handler.postDelayed({ check(null) }, 20_000)
+        else check(null)
+    }
+
     /** [act] != null quando a pessoa pediu para procurar (mostra o resultado). */
     fun check(act: Activity?) {
         val ctx = act?.applicationContext ?: appCtx ?: return
@@ -89,12 +95,12 @@ object Updater {
     var foreground: Activity? = null
 
     private fun download(ctx: Context): Ready? {
-        val d = productionManifest() ?: return null
+        val d = accountManifest() ?: return null
         val code = d.optInt("versionCode", 0)
         val version = d.optString("version")
         val url = d.optString("apkUrl")
         val sha = d.optString("apkSha256").lowercase()
-        if (code <= BuildConfig.VERSION_CODE || !url.startsWith("https://github.com/andredille/multihunt-releases/releases/download/android-v") || sha.length != 64) return null
+        if (code <= BuildConfig.VERSION_CODE || !url.startsWith("https://") || sha.length != 64) return null
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         val out = File(dir, "MultiHunt-$code.apk")
         if (out.exists() && sha256(out) == sha) return Ready(out, version, code, d.optString("notes"))
@@ -118,9 +124,17 @@ object Updater {
         return Ready(out, version, code, d.optString("notes"))
     }
 
-    private fun productionManifest(): JSONObject? =
-        runCatching { readJson("https://multihunt.lovable.app/api/app/version?platform=android") as? JSONObject }.getOrNull()
+    private fun accountManifest(): JSONObject? {
+        val token = License.token()
+        if (token != null) {
+            val result = runCatching {
+                Net.call("/api/app/version?platform=android", JSONObject().put("license", token), 10000)
+            }.getOrNull()
+            if (result?.status == 200) return result.data
+        }
+        return runCatching { readJson("https://multihunt.lovable.app/api/app/version?platform=android") as? JSONObject }.getOrNull()
             ?: runCatching { readJson("https://multihunt.crmdaqui.com.br/api/app/version?platform=android") as? JSONObject }.getOrNull()
+    }
 
     private fun readJson(url: String): Any? {
         val conn = URL(url).openConnection() as HttpURLConnection

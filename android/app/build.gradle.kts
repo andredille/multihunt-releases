@@ -11,11 +11,12 @@ android {
         applicationId = "br.multihunt.app"
         minSdk = 26
         targetSdk = 35
-        val v = (project.findProperty("mhVersion") as String?) ?: "1.2.29"
+        val v = (project.findProperty("mhVersion") as String?) ?: "1.2.34"
         val parts = v.split(".").map { it.toIntOrNull() ?: -1 }
-        require(parts.size == 3 && parts[0] in 0..20 && parts[1] in 0..99 &&
-            parts[2] in 0..99) { "Versão inválida: $v" }
-        versionCode = parts[0] * 10000 + parts[1] * 100 + parts[2]
+        require(parts.size in 3..4 && parts[0] in 0..20 && parts.drop(1).all { it in 0..99 }) {
+            "Versão inválida: $v"
+        }
+        versionCode = parts[0] * 1000000 + parts[1] * 10000 + parts[2] * 100 + parts.getOrElse(3) { 0 }
         versionName = v
     }
     buildFeatures {
@@ -26,6 +27,11 @@ android {
     // (no GitHub: secrets MULTIHUNT_KEYSTORE_BASE64, MULTIHUNT_KEYSTORE_PASSWORD,
     // MULTIHUNT_KEY_ALIAS, MULTIHUNT_KEY_PASSWORD). Sem elas, assina com a chave de debug.
     val ksPath = System.getenv("MULTIHUNT_KEYSTORE_PATH")
+    if (project.findProperty("mhTester") == "true") {
+        require(ksPath != null && file(ksPath).exists()) {
+            "APK tester exige a mesma chave de assinatura da produção"
+        }
+    }
     signingConfigs {
         if (ksPath != null && file(ksPath).exists()) {
             create("release") {

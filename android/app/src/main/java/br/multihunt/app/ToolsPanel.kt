@@ -149,8 +149,11 @@ class ToolsPanel(private val ctx: Context, private val host: Host) {
 
     private fun notifyAlert(title: String, body: String, sound: Boolean, accId: String? = null) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        val ch = if (sound) "alerts" else "alerts_quiet"
-        nm.createNotificationChannel(NotificationChannel("alerts", "Alertas do jogo", NotificationManager.IMPORTANCE_DEFAULT))
+        val ch = if (sound) "alerts_sound_v2" else "alerts_quiet"
+        val audible = NotificationChannel("alerts_sound_v2", "Alertas com som", NotificationManager.IMPORTANCE_DEFAULT)
+        audible.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
+            android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build())
+        nm.createNotificationChannel(audible)
         nm.createNotificationChannel(NotificationChannel("alerts_quiet", "Alertas do jogo (sem som)", NotificationManager.IMPORTANCE_LOW))
         val id = nid
         nid = if (nid >= 260) 200 else nid + 1

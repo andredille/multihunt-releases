@@ -57,3 +57,5 @@ input[type=checkbox], input[type=radio] { min-height: 0; }
 .auto-hunt-box { width:calc(100vw - 18px); max-height:calc(100vh - 20px); }
 .auto-hunt-box .row { flex-wrap:wrap; }
 
+.auto-hunt-power.on { background: #17633a; border-color: #2cc16d; color: #fff; font-weight: 700; }
+.auto-hunt-power.off { background: #7a2424; border-color: #e25555; color: #fff; font-weight: 700; }

@@ -286,34 +286,15 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
     private val memSleep = HashSet<String>()
 
     private var memWarnAt = 0L
-    private var lastResourceCacheClear = 0L
-    private var lastLowMemoryCacheClear = 0L
-
-    /** O WebView compartilha o cache de recursos entre as contas. Não apaga cookies nem recarrega a live. */
-    private fun clearResourceMemoryCache(lowMemory: Boolean = false) {
-        if (!started) return
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (lowMemory) {
-            if (lastLowMemoryCacheClear != 0L && now - lastLowMemoryCacheClear < 15 * 60_000L) return
-        } else if (now - lastResourceCacheClear < 60 * 60_000L) return
-        val web = panes.values.firstNotNullOfOrNull { it.web } ?: return
-        lastResourceCacheClear = now
-        if (lowMemory) lastLowMemoryCacheClear = now
-        runCatching { web.clearCache(false) }
-    }
 
     /**
      * Antes o app fechava as contas paradas quando o Android avisava falta de memória, mas isso
      * desconectava o personagem (e alguns aparelhos, como Xiaomi, avisam toda hora). Agora nunca
-     * fecha nada sozinho: limpa o cache de recursos e só avisa, no máximo a cada 30 min,
-     * quando a falta é grave.
+     * fecha nada sozinho: só avisa, no máximo a cada 30 min, e só quando a falta é grave.
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (!started) return
-        @Suppress("DEPRECATION")
-        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL)
-            handler.post { clearResourceMemoryCache(lowMemory = true) }
         @Suppress("DEPRECATION")
         if (level != TRIM_MEMORY_RUNNING_CRITICAL) return
         val now = System.currentTimeMillis()
@@ -347,8 +328,6 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
     private fun startApp() {
         if (started) return
         started = true
-        lastResourceCacheClear = android.os.SystemClock.elapsedRealtime()
-        lastLowMemoryCacheClear = 0L
         lastPlan = License.plan
         state.accounts.forEach { createPane(it) }
         applySystemFlags()
@@ -372,7 +351,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
     private fun onLicense() {
         when (License.status) {
             License.Status.IN -> {
-                if (!started) { startApp(); return }
+                if (!started) { startApp(); Updater.afterLogin(); return }
                 val before = lastPlan
                 lastPlan = License.plan
                 if (before != null && (before.maxAccounts != License.plan.maxAccounts || before.plan != License.plan.plan)) {
@@ -957,11 +936,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
         val grid = state.gridMode
         val shown = if (grid) gridAccounts() else listOfNotNull(state.active)
         val n = max(1, shown.size)
-        val cols = when {
-            state.gridCols > 0 -> state.gridCols
-            grid && n == 2 && h > w -> 1
-            else -> ceil(sqrt(n.toDouble())).toInt()
-        }
+        val cols = if (state.gridCols > 0) state.gridCols else ceil(sqrt(n.toDouble())).toInt()
         val rows = ceil(n / cols.toDouble()).toInt()
         val cw = w / cols
         val ch = h / rows
@@ -1154,7 +1129,6 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
     private val watchdog = object : Runnable {
         override fun run() {
             handler.postDelayed(this, 30_000)
-            clearResourceMemoryCache()
             val now = android.os.SystemClock.elapsedRealtime()
             val gap = if (lastWatch == 0L) 0 else (now - lastWatch) / 1000
             lastWatch = now
@@ -1433,13 +1407,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
     }
 
     private fun columnsDialog() {
-        val opts = arrayOf(
-            "Automático (2 contas empilhadas em pé)",
-            "1 coluna (uma em cima da outra)",
-            "2 colunas (lado a lado)",
-            "3 colunas",
-            "4 colunas"
-        )
+        val opts = arrayOf("Automático", "1 coluna", "2 colunas", "3 colunas", "4 colunas")
         AlertDialog.Builder(this)
             .setTitle("Colunas da grade")
             .setSingleChoiceItems(opts, state.gridCols.coerceIn(0, 4)) { d, i ->

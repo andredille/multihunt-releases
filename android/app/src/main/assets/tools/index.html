@@ -23,6 +23,7 @@
     <div id="autoHuntBar" class="auto-hunt-bar">
       <button id="autoHuntToggle" type="button" class="primary">Auto Hunt</button>
       <span id="autoHuntStatus" role="status">Desativado</span>
+      <label><input id="notificationSound" type="checkbox" checked> Som dos alertas</label>
     </div>
     <div id="toolsScroll">
       <div id="sideInfo"></div>
@@ -82,6 +83,7 @@
       </section>
       <div class="modal-actions">
         <button type="button" id="ahClose">Fechar</button>
+        <button type="button" id="ahPower" class="auto-hunt-power off" aria-pressed="false">● Desligado</button>
         <button type="button" id="ahStop">Parar</button>
         <button type="button" id="ahStart" class="primary">Iniciar Auto Hunt</button>
       </div>
@@ -96,6 +98,7 @@
   <script src="shared/autohunt-profile.js"></script>
   <script src="shared/autohunt-page.js"></script>
   <script src="shared/autohunt-command.js"></script>
+  <script src="shared/autohunt-telemetry.js"></script>
   <script src="shared/autohunt-controller-v2.js"></script>
   <script src="shared/tools.js"></script>
   <script src="shared/status-catalog-sync.js"></script>

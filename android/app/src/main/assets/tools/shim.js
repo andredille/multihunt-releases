@@ -46,8 +46,12 @@ function saveNow() {
   clearTimeout(saveTimer); saveTimer = 0;
   if (!dirty || !cfg) return;
   dirty = false;
-  try { N.saveTools(JSON.stringify({ tools: cfg.tools || {}, ui: { side: cfg.ui.side || {}, lite: cfg.ui.lite },
-    autoHuntProfiles: cfg.autoHuntProfiles || [], autoHuntLastReports: cfg.autoHuntLastReports || {} })); } catch {}
+  try { N.saveTools(JSON.stringify({ tools: cfg.tools || {}, ui: { side: cfg.ui.side || {}, lite: cfg.ui.lite,
+    notificationSound: cfg.ui.notificationSound !== false },
+    autoHuntProfiles: cfg.autoHuntProfiles || [], autoHuntLastReports: cfg.autoHuntLastReports || {},
+    autoHuntEnabledProfiles: cfg.autoHuntEnabledProfiles || [],
+    autoHuntAttention: cfg.autoHuntAttention || {},
+    autoHuntTelemetryQueue: cfg.autoHuntTelemetryQueue || [] })); } catch {}
 }
 function save() {
   dirty = true;
@@ -257,6 +261,13 @@ window.api = {
   saveConfig: () => Promise.resolve(true),
   lic: {
     premium: () => ask('premium'),
+    async autoHuntLog(events) {
+      if (!N.loggedIn()) return { status: 401, data: {} };
+      try { const d = JSON.parse(N.device()); return await srv('/api/app/autohunt-log', {
+        deviceId: d.id, platform: 'android', version: d.version,
+        events: Array.isArray(events) ? events.slice(0, 10) : [] }, 15000); }
+      catch { return { status: 0, data: {} }; }
+    },
     async huntSamples(samples) {
       if (!Array.isArray(samples) || !samples.length) return { ok: false };
       try {
@@ -309,10 +320,18 @@ window.api = {
   const saved = loadTools();
   cfg = {
     version: 1, groups: [], accounts: [], tools: saved.tools || {},
-    ui: Object.assign({ activeId: null, mode: 'tabs', gridScope: 'group', lite: true, side: {} }, saved.ui || {}),
-    autoHuntProfiles: saved.autoHuntProfiles, autoHuntLastReports: saved.autoHuntLastReports || {}
+    ui: Object.assign({ activeId: null, mode: 'tabs', gridScope: 'group', lite: true, notificationSound: true, side: {} }, saved.ui || {}),
+    autoHuntProfiles: saved.autoHuntProfiles, autoHuntLastReports: saved.autoHuntLastReports || {},
+    autoHuntEnabledProfiles: saved.autoHuntEnabledProfiles || [],
+    autoHuntAttention: saved.autoHuntAttention || {},
+    autoHuntTelemetryQueue: saved.autoHuntTelemetryQueue || []
   };
   window.__mhSetState(N.state());
+  const soundToggle = document.getElementById('notificationSound');
+  if (soundToggle) {
+    soundToggle.checked = cfg.ui.notificationSound !== false;
+    soundToggle.onchange = () => { cfg.ui.notificationSound = soundToggle.checked; save(); saveNow(); };
+  }
   window.appReady = true;
   window.dispatchEvent(new Event('app-ready'));
   // o painel avisa o app quando é fechado pelo ✕
