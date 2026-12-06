@@ -104,6 +104,27 @@ async function fetchManifest() {
   } catch { return null; } finally { clearTimeout(t); }
 }
 
+// O canal tester só é consultado após o login, usando a licença da conta.
+// A consulta pública acima continua apontando exclusivamente para produção.
+async function fetchTesterManifest(license) {
+  if (!license) return null;
+  const platform = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'mac' : 'linux';
+  for (const site of [...new Set([API, 'https://multihunt.crmdaqui.com.br'])]) {
+    const ctrl = new AbortController();
+    const timeout = setTimeout(() => ctrl.abort(), CHECK_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${site}/api/app/version?platform=${platform}`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ license }), redirect: 'manual', signal: ctrl.signal
+      });
+      if (!res.ok) continue;
+      const manifest = await res.json();
+      return manifest?.channel === 'tester' ? manifest : null;
+    } catch {} finally { clearTimeout(timeout); }
+  }
+  return null;
+}
+
 // ------------------------------------------------------------------ tela de progresso
 let splash = null;
 function showSplash(text) {
@@ -153,10 +174,10 @@ async function updateBundle(m) {
   if (b.version !== m.version) throw new Error('versão do pacote não confere');
   fs.mkdirSync(bundlesDir(), { recursive: true });
   fs.writeFileSync(path.join(bundlesDir(), `${m.version}.bundle.json`), buf);
-  fs.writeFileSync(path.join(bundlesDir(), 'current.json'), JSON.stringify({ version: m.version, sha256: m.bundleSha256, minShell: b.minShell || '1.0.0' }));
+  fs.writeFileSync(path.join(bundlesDir(), 'current.json'), JSON.stringify({ version: m.version, sha256: m.bundleSha256, minShell: b.minShell || '1.0.0', channel: m.channel || 'production' }));
   // apaga pacotes antigos
   for (const f of fs.readdirSync(bundlesDir())) {
-    if (f === 'current.json' || f.startsWith(m.version)) continue;
+    if (f === 'current.json' || f.startsWith(m.version) || m.channel === 'tester') continue;
     fs.rmSync(path.join(bundlesDir(), f), { recursive: true, force: true });
   }
 }
@@ -165,9 +186,10 @@ async function updateBundle(m) {
 app.whenReady().then(async () => {
   let dir = __dirname;
   let version = BUILTIN_VERSION;
+  let channel = 'production';
   const installed = readCurrent();
   const installedDir = prepareBundle(installed);
-  if (installedDir) { dir = installedDir; version = installed.version; }
+  if (installedDir) { dir = installedDir; version = installed.version; channel = installed.channel || 'production'; }
   try {
     const manifest = await fetchManifest();
     if (manifest && cmp(manifest.version, version) > 0) {
@@ -176,12 +198,26 @@ app.whenReady().then(async () => {
         await updateBundle(manifest);
         const next = readCurrent();
         const nextDir = prepareBundle(next);
-        if (nextDir) { dir = nextDir; version = next.version; }
+        if (nextDir) { dir = nextDir; version = next.version; channel = next.channel || 'production'; }
       }
     }
   } catch (e) { console.error('atualização falhou', e); }
   closeSplash();
-  global.MULTIHUNT = { api: API, version, shellVersion: SHELL_VERSION, updatedFrom: dir === __dirname ? null : 'bundle', channel: 'production' };
+  let testerCheckRunning = false;
+  global.MULTIHUNT = { api: API, version, shellVersion: SHELL_VERSION, updatedFrom: dir === __dirname ? null : 'bundle', channel,
+    async checkTesterUpdate(license) {
+      if (testerCheckRunning) return;
+      testerCheckRunning = true;
+      try {
+        const manifest = await fetchTesterManifest(license);
+        if (!manifest || !/^\d+\.\d+\.\d+\.\d+$/.test(manifest.version || '') ||
+            cmp(manifest.version, version) <= 0 || cmp(manifest.minShell, SHELL_VERSION) > 0) return;
+        await updateBundle(manifest);
+        global.MULTIHUNT.updateReadyVersion = manifest.version;
+      } catch (e) { console.error('atualização tester falhou', e); }
+      finally { closeSplash(); testerCheckRunning = false; }
+    }
+  };
   try {
     require(path.join(dir, 'main.js'));
   } catch (e) {
