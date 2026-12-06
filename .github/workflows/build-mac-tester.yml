@@ -1,0 +1,71 @@
+name: Publicar instalador Mac somente para testadores
+on:
+  push:
+    branches: [codex/tester-channel-mac]
+permissions:
+  contents: write
+jobs:
+  tester:
+    if: contains(github.event.head_commit.message, '[tester-mac]')
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mac/package-lock.json
+      - name: Verificar versão e compilar Mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          VER=$(node -p "require('./mac/src/version.json').version")
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          cd mac
+          npm ci
+          node --check src/app.js
+          node --check src/boot.js
+          ./node_modules/.bin/electron test/ui-smoke.cjs
+          MULTIHUNT_SMOKE_SAVED=1 ./node_modules/.bin/electron test/ui-smoke.cjs
+          npm run bundle
+          npm run dist:mac
+          test -f "dist/MultiHunt-$VER.bundle.json"
+          for arch in x64 arm64; do
+            test -f "dist/MultiHunt-Mac-$arch.dmg"
+            test -f "dist/MultiHunt-Mac-$arch.zip"
+          done
+          APP=$(find dist -name 'MultiHunt.app' -type d -print -quit)
+          test -n "$APP"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = 'br.multihunt.app'
+          mkdir -p ../files
+          cp dist/MultiHunt-Mac-{x64,arm64}.{dmg,zip} "dist/MultiHunt-$VER.bundle.json" ../files/
+      - name: Conferir hashes e criar manifesto tester
+        run: |
+          set -euo pipefail
+          VER=$(node -p "require('./mac/src/version.json').version")
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/mac-tester-v$VER"
+          BUNDLE="files/MultiHunt-$VER.bundle.json"
+          ARM="files/MultiHunt-Mac-arm64.dmg"
+          INTEL="files/MultiHunt-Mac-x64.dmg"
+          jq -n --arg v "$VER" --arg sv "$(node -p "require('./mac/package.json').version")" \
+            --arg bu "$BASE/MultiHunt-$VER.bundle.json" \
+            --arg bs "$(shasum -a 256 "$BUNDLE" | cut -d' ' -f1)" \
+            --arg au "$BASE/MultiHunt-Mac-arm64.dmg" \
+            --arg armsha "$(shasum -a 256 "$ARM" | cut -d' ' -f1)" \
+            --arg iu "$BASE/MultiHunt-Mac-x64.dmg" \
+            --arg intelsha "$(shasum -a 256 "$INTEL" | cut -d' ' -f1)" \
+            '{channel:"tester",platform:"mac",version:$v,shellVersion:$sv,minShell:"1.1.0",bundleUrl:$bu,bundleSha256:$bs,armUrl:$au,armSha256:$armsha,intelUrl:$iu,intelSha256:$intelsha}' \
+            > files/manifest.json
+          (cd files && shasum -a 256 * > SHA256SUMS.txt)
+      - name: Criar pré-lançamento sem atualizar a produção
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER=$(node -p "require('./mac/src/version.json').version")
+          gh release create "mac-tester-v$VER" files/* --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "MultiHunt Mac tester $VER" \
+            --notes "Corrige o tutorial que interceptava cliques após atualizar uma instalação com contas existentes. Inclui suporte ao canal tester autenticado." \
+            --prerelease --latest=false
