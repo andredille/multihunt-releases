@@ -1,1 +1,1 @@
-MultiHunt 1.2.35: corrige o tutorial que bloqueava os controles em instalações antigas, deixa o botão de fechar visível e permite usar o aplicativo durante o tutorial. Recupera configurações antigas do painel e a leitura imediata da bridge para o Auto Hunt no Linux.
+MultiHunt 1.2.36: recupera a página do jogo se ela exibir código, mostra o tutorial uma vez por dispositivo e prepara o diagnóstico estruturado do Auto Hunt. Os novos dados só são enviados quando o servidor anunciar suporte.
