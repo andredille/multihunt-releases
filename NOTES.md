@@ -1,1 +1,1 @@
-MultiHunt 1.2.34: corrige a inicialização dos ciclos do Auto Hunt após o login, recupera o módulo de ferramentas se o primeiro carregamento falhar e detalha o diagnóstico da bridge no Linux.
+MultiHunt 1.2.34: o Auto Hunt permanece ligado após desconexões e tenta recuperar conta, bridge e caçada. Adiciona botão verde/vermelho, aviso sonoro opcional e diagnóstico periódico para identificar falhas. Mantém as melhorias de bestiário e cache da 1.2.33.
