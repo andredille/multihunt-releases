@@ -44,7 +44,10 @@ function normalize(c) {
     a.zoom = Number(a.zoom) || 1;
     a.autoReloadMin = Number(a.autoReloadMin) || 0;
   }
+  // Uma atualização não deve abrir o tutorial sobre contas já configuradas.
+  const hadTourChoice = Object.prototype.hasOwnProperty.call(c.ui || {}, 'tourDone');
   c.ui = Object.assign(defaultConfig().ui, c.ui || {});
+  if (!hadTourChoice && c.accounts.length) c.ui.tourDone = true;
   if (!c.accounts.some((a) => a.id === c.ui.activeId)) c.ui.activeId = c.accounts[0]?.id ?? null;
   return c;
 }

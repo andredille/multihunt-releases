@@ -58,6 +58,9 @@ const Tour = (() => {
   }
 
   function bind() {
+    document.addEventListener('click', (e) => {
+      if (!$t('#tour').hidden && !e.target.closest('#tour .tour-box')) end();
+    }, true);
     $t('#tour').addEventListener('click', (e) => {
       const b = e.target.closest('[data-tour]');
       if (!b) return;

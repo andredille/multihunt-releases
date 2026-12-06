@@ -1,0 +1,60 @@
+name: Publicar instalador Linux somente para testadores
+on:
+  push:
+    branches: [codex/tester-channel-linux]
+permissions:
+  contents: write
+jobs:
+  tester:
+    if: contains(github.event.head_commit.message, '[tester-linux]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: linux/package-lock.json
+      - name: Testar interface e compilar pacote Linux
+        run: |
+          set -euo pipefail
+          VER=$(node -p "require('./linux/src/version.json').version")
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          cd linux
+          npm ci
+          npm run test:autohunt
+          ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./node_modules/.bin/electron test/ui-smoke.cjs
+          MULTIHUNT_SMOKE_SAVED=1 MULTIHUNT_SMOKE_TOUR=1 ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./node_modules/.bin/electron test/ui-smoke.cjs
+          MULTIHUNT_SMOKE_SAVED=1 MULTIHUNT_SMOKE_STALE_TOOLS=1 ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./node_modules/.bin/electron test/ui-smoke.cjs
+          npm run bundle
+          npm run dist:linux
+          test -f "dist/MultiHunt-$VER.bundle.json"
+          test -f dist/MultiHunt-Linux-x64.zip
+          TMP=$(mktemp -d)
+          unzip -q dist/MultiHunt-Linux-x64.zip -d "$TMP"
+          test -x "$TMP/multihunt"
+          test -f "$TMP/resources/app.asar"
+          mkdir -p ../files
+          cp "dist/MultiHunt-$VER.bundle.json" dist/MultiHunt-Linux-x64.zip ../files/
+      - name: Criar manifesto e pré-lançamento tester
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER=$(node -p "require('./linux/src/version.json').version")
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/linux-tester-v$VER"
+          BUNDLE="files/MultiHunt-$VER.bundle.json"
+          ZIP="files/MultiHunt-Linux-x64.zip"
+          jq -n --arg v "$VER" --arg sv "$(node -p "require('./linux/package.json').version")" \
+            --arg bu "$BASE/MultiHunt-$VER.bundle.json" \
+            --arg bs "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" \
+            --arg zu "$BASE/MultiHunt-Linux-x64.zip" \
+            --arg zs "$(sha256sum "$ZIP" | cut -d' ' -f1)" \
+            '{channel:"tester",platform:"linux",version:$v,shellVersion:$sv,minShell:"1.1.0",bundleUrl:$bu,bundleSha256:$bs,zipUrl:$zu,zipSha256:$zs}' \
+            > files/manifest.json
+          (cd files && sha256sum * > SHA256SUMS.txt)
+          gh release create "linux-tester-v$VER" files/* --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "MultiHunt Linux tester $VER" \
+            --notes 'Corrige tutorial, configuração antiga do painel e leitura da bridge do Auto Hunt.' \
+            --prerelease --latest=false
