@@ -61,6 +61,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          test -f PRODUCTION_APPROVED || { echo "Falta PRODUCTION_APPROVED: publique primeiro no canal tester."; exit 1; }
           VER=$(tr -d '[:space:]' < VERSION)
           gh release create "mac-v$VER" files/* --repo "$GITHUB_REPOSITORY" --target main \
             --title "MultiHunt Mac $VER" --notes-file NOTES.md --latest=false
