@@ -7,7 +7,11 @@ const crypto = require('crypto');
 
 const root = path.join(__dirname, '..');
 const src = path.join(root, 'src');
-const { version } = JSON.parse(fs.readFileSync(path.join(src, 'version.json'), 'utf8'));
+const { version: productionVersion } = JSON.parse(fs.readFileSync(path.join(src, 'version.json'), 'utf8'));
+const testerVersion = process.env.MULTIHUNT_TESTER_VERSION;
+if (testerVersion && !/^\d+\.\d+\.\d+\.\d+$/.test(testerVersion))
+  throw new Error('Versão tester deve ter quatro partes, por exemplo 1.2.34.2');
+const version = testerVersion || productionVersion;
 const minShell = process.env.MIN_SHELL || '1.1.0';
 const files = {};
 (function walk(dir) {
@@ -18,6 +22,7 @@ const files = {};
     else if (rel !== 'boot.js') files[rel] = fs.readFileSync(full).toString('base64');
   }
 })(src);
+if (testerVersion) files['version.json'] = Buffer.from(JSON.stringify({version})).toString('base64');
 const out = JSON.stringify({ version, minShell, date: new Date().toISOString(), files });
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const file = path.join(root, 'dist', `MultiHunt-${version}.bundle.json`);
