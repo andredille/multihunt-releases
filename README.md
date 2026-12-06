@@ -1,5 +1,7 @@
 # MultiHunt — downloads
 
+O fluxo de versões para testadores e a promoção para todos está em [AGENTS.md](AGENTS.md).
+
 Arquivos oficiais do **MultiHunt** (Windows). O código do aplicativo não fica aqui.
 
 **Baixar a versão mais recente para Windows:**
