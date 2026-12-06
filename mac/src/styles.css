@@ -465,9 +465,10 @@ button.link { background: none; border: 0; color: var(--accent); padding: 0; cur
 #btnHelp { font-weight: 700; min-width: 28px; }
 
 /* ---- tutorial */
-#tour { position: fixed; inset: 0; z-index: 2000; }
+#tour { position: fixed; inset: 0; z-index: 2000; pointer-events: none; }
 #tour .tour-hole { position: fixed; border-radius: 8px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .62); border: 2px solid var(--accent); pointer-events: none; transition: all .2s ease; }
-#tour .tour-box { position: fixed; width: 320px; background: var(--panel); border: 1px solid var(--accent); border-radius: 10px; padding: 14px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
+#tour .tour-box { position: fixed; width: 320px; background: var(--panel); border: 1px solid var(--accent); border-radius: 10px; padding: 14px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); pointer-events: auto; }
+#tour [data-tour="skip"] { color: var(--accent); border-color: var(--accent); font-weight: 700; }
 #tour h4 { margin: 2px 0 6px; color: var(--accent); }
 #tour p { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .tour-step { font-size: 11px; color: var(--muted); }

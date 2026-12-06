@@ -58,6 +58,10 @@ const Tour = (() => {
   }
 
   function bind() {
+    // Um clique em qualquer controle do app encerra o tutorial e chega ao controle.
+    document.addEventListener('click', (e) => {
+      if (!$t('#tour').hidden && !e.target.closest('#tour .tour-box')) end();
+    }, true);
     $t('#tour').addEventListener('click', (e) => {
       const b = e.target.closest('[data-tour]');
       if (!b) return;

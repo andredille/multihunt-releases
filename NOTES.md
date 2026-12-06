@@ -1,1 +1,1 @@
-MultiHunt 1.2.34: o Auto Hunt permanece ligado após desconexões e tenta recuperar conta, bridge e caçada. Adiciona botão verde/vermelho, aviso sonoro opcional e diagnóstico periódico para identificar falhas. Mantém as melhorias de bestiário e cache da 1.2.33.
+MultiHunt 1.2.35: corrige o tutorial que bloqueava os controles em instalações antigas, deixa o botão de fechar visível e permite usar o aplicativo durante o tutorial. Recupera configurações antigas do painel e a leitura imediata da bridge para o Auto Hunt no Mac.

@@ -28,15 +28,19 @@ const Tools = (() => {
 
   // ------------------------------------------------------------------ estado
   function T() {
-    cfg.tools = cfg.tools || {};
+    if (!cfg.tools || typeof cfg.tools !== 'object' || Array.isArray(cfg.tools)) cfg.tools = {};
     const t = cfg.tools;
-    t.party = t.party || [];
-    t.hunts = Object.assign({}, SEED_HUNTS, t.hunts || {});
-    t.bestiary = t.bestiary || {};
-    t.hunt = t.hunt || { name: 'Folda Icefields', monsters: SEED_HUNTS['Folda Icefields'].slice() };
+    if (!Array.isArray(t.party)) t.party = [];
+    t.hunts = Object.assign({}, SEED_HUNTS,
+      t.hunts && typeof t.hunts === 'object' && !Array.isArray(t.hunts) ? t.hunts : {});
+    if (!t.bestiary || typeof t.bestiary !== 'object' || Array.isArray(t.bestiary)) t.bestiary = {};
+    if (!t.hunt || typeof t.hunt !== 'object' || Array.isArray(t.hunt))
+      t.hunt = { name: 'Folda Icefields', monsters: SEED_HUNTS['Folda Icefields'].slice() };
     if (t.weightHp === undefined) t.weightHp = true;
     if (t.autoHunt === undefined) t.autoHunt = true;
-    t.auction = t.auction || { items: [], intervalMin: 5 };
+    if (!t.auction || typeof t.auction !== 'object' || Array.isArray(t.auction))
+      t.auction = { items: [], intervalMin: 5 };
+    if (!Array.isArray(t.auction.items)) t.auction.items = [];
     // versões antigas guardavam um "molde" da requisição de preços: apagado (não usamos mais a rede das abas)
     if (!t.netPurged) { for (const it of t.auction.items) { delete it.tpl; delete it.accountId; } t.netPurged = true; }
     return t;
@@ -1031,7 +1035,7 @@ const Tools = (() => {
     }
   }
 
-  return { flushHunts, init, ensureBridge, render, refreshHeads, autoSet, slug, get tab() { return tab; }, EL, EL_NAME, EL_ICON, VOC, fmt, setLabel, parsePage, huntAnalysis, recommend, T, mon, _db: () => DB };
+  return { flushHunts, init, ensureBridge, bridgeTick, render, refreshHeads, autoSet, slug, get tab() { return tab; }, EL, EL_NAME, EL_ICON, VOC, fmt, setLabel, parsePage, huntAnalysis, recommend, T, mon, _db: () => DB };
 })();
 
 // Inicia quando a interface principal terminar de carregar (independe da ordem dos scripts).
