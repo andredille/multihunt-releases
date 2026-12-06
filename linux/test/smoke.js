@@ -86,6 +86,8 @@ async function run() {
   await js(`document.getElementById('gateTakeover').click()`);
   await sleep(2500);
   ok(await js(`document.getElementById('gate').hidden`), 'entrar mesmo assim: libera o app');
+  ok(await js(`window.appReady && window.__mhToolsReady && window.__mhAutoHuntBound`),
+    'login conclui a inicialização das ferramentas e dos ciclos do Auto Hunt');
   ok(await js(`document.body.classList.contains('free') && !document.body.classList.contains('grid')`), 'gratuito: modo grade salvo volta para abas');
   ok((await js(`[...document.querySelectorAll('webview')].length`)) === 2, 'gratuito: só 2 contas abertas (3ª pausada)');
   ok((await js(`document.getElementById('planBox').textContent`)).includes('Gratuito'), 'barra lateral mostra plano Gratuito');
@@ -175,8 +177,9 @@ async function run() {
   await js(`cfg.ui.gridScope='group'; applyLayout()`);
   ok(log.includes('/api/app/premium'), 'pago: módulo premium baixado do servidor');
   const statusSync=await js(`window.api.lic.syncStatus([{key:'acc-a1',name:'Hero',state:'hunting'}])`);
+  const expectedPlatform=process.platform==='win32'?'windows':process.platform==='darwin'?'mac':'linux';
   ok(statusSync.status===200 && global.MH_STATUS_BODY?.license && global.MH_STATUS_BODY.full===true &&
-    global.MH_STATUS_BODY.device?.platform==='windows' && global.MH_STATUS_BODY.chars?.length===1 &&
+    global.MH_STATUS_BODY.device?.platform===expectedPlatform && global.MH_STATUS_BODY.chars?.length===1 &&
     !('password' in global.MH_STATUS_BODY), 'painel: status usa licença, dispositivo e lista completa');
   const catalogSync=await js(`window.api.lic.syncCatalog('need',{version:'fixture-v1'})`);
   ok(catalogSync.status===200 && global.MH_CATALOG_BODY?.license &&

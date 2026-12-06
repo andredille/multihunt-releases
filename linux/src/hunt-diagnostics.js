@@ -1,5 +1,6 @@
 'use strict';
 (function(root){
+  let appVersion=null;
   const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
   const str = v => typeof v === 'string' ? v.slice(0,120) : null;
   const hunt = h => h ? {id: typeof h.id === 'number' ? h.id : str(h.id), name:str(h.name), tier:num(h.tier), tierName:str(h.tierName), partySize:num(h.partySize)} : null;
@@ -10,7 +11,7 @@
       if(id!=null&&!accounts.has(id))accounts.set(id,accounts.size+1);
       const row={at:new Date().toISOString(),account:id==null?null:accounts.get(id),status,logged:!!s?.logged,staminaMs:num(s?.staminaMs),remainingMs:num(s?.huntSessionRemainingMs),draining:!!s?.staminaDraining,dead:!!s?.dead,health:num(s?.health),maxHealth:num(s?.maxHealth),hunt:hunt(s?.huntInfo || s?.hunt),selection:hunt(s?.screenHunt)};
       if(rows.length>=10000){rows.shift();dropped++;} rows.push(row);
-    }, export(){return {schema:1,dropped,rows:rows.slice()};}};
+    }, export(){return {schema:1,version:appVersion,dropped,rows:rows.slice()};}};
   }
   if(typeof module !== 'undefined' && module.exports){module.exports=create;return;}
   const d=root.HuntDiagnostics=create();
@@ -20,8 +21,13 @@
     probing=true;
     try{
       const db=typeof Tools!=='undefined' ? Tools._db?.() : null;
-      if(root.__mhToolsInitError)d.record(null,null,'tools-init-error');
-      if(!db){d.record(null,null,'tools-not-ready');return;}
+      if(!db){
+        const status=typeof Tools==='undefined'?'tools-script-missing':
+          !root.appReady?'app-not-ready':root.__mhToolsInitError?'tools-init-error':'tools-not-ready';
+        d.record(null,null,status);
+        if(root.__mhToolsRecoveryState)d.record(null,null,`recovery: ${str(root.__mhToolsRecoveryState)}`);
+        return;
+      }
       if(root.__mhToolsDataState==='error')d.record(null,null,'data-load-error');
       if(!db.bridge){d.record(null,null,'bridge-code-missing');return;}
       const list=typeof cfg!=='undefined' && Array.isArray(cfg.accounts) ? cfg.accounts : [];
@@ -37,6 +43,7 @@
     }finally{probing=false;}
   }
   document.addEventListener('DOMContentLoaded',()=>{
+    root.api?.appInfo?.().then(info=>{appVersion=str(info?.version);}).catch(()=>{});
     const b=document.getElementById('huntDiagToggle'), e=document.getElementById('huntDiagExport');
     b.onclick=()=>{if(d.active){d.stop();b.textContent='Iniciar diagnóstico';}else{d.start();b.textContent='Parar diagnóstico';void probe();} e.disabled=false;};
     e.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(d.export(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='multihunt-hunt-diagnostic.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};

@@ -849,6 +849,8 @@ document.addEventListener('click', (e) => {
 // ------------------------------------------------------------------ início
 (async function init() {
   await Lic.require(); // é preciso entrar com uma conta MultiHunt (grátis ou registrada)
+  // Chars e os painéis usam Tools ao criar as contas. Aguarda a tentativa local de recuperação.
+  if (window.__mhToolsRecovery) await window.__mhToolsRecovery;
   cfg = normalize(await window.api.loadConfig());
   window.api.setErrorReports(cfg.ui.errorReports !== false);
   enforceLimits();

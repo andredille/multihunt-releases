@@ -1,1 +1,1 @@
-MultiHunt 1.2.33: Auto Hunt acompanha a fase real do bestiário e muda de caçada após concluir a meta dos personagens selecionados. O app limita o cache de recursos das contas sem apagar logins ou interromper as lives.
+MultiHunt 1.2.34: corrige a inicialização dos ciclos do Auto Hunt após o login, recupera o módulo de ferramentas se o primeiro carregamento falhar e detalha o diagnóstico da bridge no Linux.

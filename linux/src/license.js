@@ -255,7 +255,7 @@ async function errorReport(reports) {
       reports: reports.slice(0, 10),
       version: device().version,
       shell: app.getVersion(),
-      os: `Windows ${os.release()} ${os.arch()}`.slice(0, 60)
+      os: `Linux ${os.release()} ${os.arch()}`.slice(0, 60)
     }, 10000);
     return status === 200;
   } catch { return false; }

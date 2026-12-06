@@ -736,7 +736,9 @@
     tick,
     get activeProfiles() { return [...runs.keys()]; }
   };
-  document.addEventListener('DOMContentLoaded', () => {
+  function bindController() {
+    if (root.__mhAutoHuntBound) return;
+    root.__mhAutoHuntBound = true;
     $('autoHuntToggle').onclick=()=>{
       if (!Lic.can('autohunt')) { void Lic.upsell('Auto Hunt', 'gold'); return; }
       $('autoHuntPanel').hidden=false; fill(); if (!selectedCatalog().length) loadCatalog(); loadRosters();
@@ -773,5 +775,8 @@
       const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})), a=document.createElement('a');
       a.href=url; a.download=`multihunt-autohunt-${current().id}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); };
     profiles(); fill(); setInterval(tick,2500); setInterval(renderStatus,1000);
-  });
+  }
+  // cfg é carregada pelo app após o login; DOMContentLoaded acontece antes disso.
+  if (root.appReady) bindController();
+  else root.addEventListener('app-ready', bindController, { once: true });
 })(typeof window !== 'undefined' ? window : globalThis);

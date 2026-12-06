@@ -1035,6 +1035,9 @@ const Tools = (() => {
 })();
 
 // Inicia quando a interface principal terminar de carregar (independe da ordem dos scripts).
-const startTools = () => { try { Tools.init(); } catch { window.__mhToolsInitError = true; } };
+const startTools = () => { try { Tools.init(); } catch (error) {
+  window.__mhToolsInitError = String(error?.message || error).slice(0, 120);
+  try { window.api?.reportError?.({ kind: 'tools-startup', message: window.__mhToolsInitError }); } catch {}
+} };
 if (window.appReady) startTools(); else window.addEventListener('app-ready', startTools, { once: true });
 setTimeout(() => { if (window.appReady && !window.__mhToolsReady) startTools(); }, 5000);
