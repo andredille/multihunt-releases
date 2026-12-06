@@ -1,1 +1,1 @@
-MultiHunt Android 1.2.34.4 tester: recupera configurações antigas das ferramentas e a leitura imediata da bridge para o Auto Hunt.
+MultiHunt Android tester 1.2.35.1: tutorial de primeira abertura em cada aparelho, com opção de rever pelo menu.

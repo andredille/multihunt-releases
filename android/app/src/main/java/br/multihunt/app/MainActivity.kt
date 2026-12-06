@@ -337,6 +337,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
         handler.postDelayed(watchdog, 30_000)
         askBatteryOnce()
         handler.postDelayed({ warnManyAccounts() }, 4000)
+        handler.postDelayed({ if (started && !isFinishing) showTutorialOnce() }, 6000)
     }
 
     private fun stopApp() {
@@ -1371,6 +1372,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
         menu.add(0, 6, 5, "Tela sempre ligada").setCheckable(true).isChecked = state.keepScreenOn
         menu.add(0, 7, 6, "Economizar bateria (pausar contas escondidas)").setCheckable(true).isChecked = state.saveBattery
         menu.add(0, 8, 7, "Ajuda")
+        menu.add(0, 20, 7, "Tutorial rápido")
         menu.add(0, 9, 8, "Minha conta (${License.plan.planName})")
         menu.add(0, 16, 9, "🎁 Convidar amigos")
         menu.add(0, 10, 9, "Avisos no Telegram")
@@ -1390,6 +1392,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
                     applyLayout(); save()
                 }
                 8 -> helpDialog()
+                20 -> showTutorial(0)
                 9 -> accountInfoDialog()
                 10 -> telegramDialog()
                 16 -> inviteDialog()
@@ -1428,6 +1431,29 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
                     "• Para o jogo continuar com a tela desligada, ative \"Manter rodando em segundo plano\" no menu ⋮ e tire o app da otimização de bateria do Android."
             )
             .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun showTutorialOnce() {
+        val prefs = getSharedPreferences("mh_onboarding", MODE_PRIVATE)
+        if (!prefs.getBoolean("tour_done", false)) showTutorial(0)
+    }
+
+    private fun showTutorial(step: Int) {
+        val steps = arrayOf(
+            "Adicione uma conta do Huntera pelo botão +. Cada conta tem seu próprio login e seus dados ficam neste aparelho.",
+            "Toque numa conta para abri-la. Use Grade para acompanhar várias contas e toque no nome de uma delas para ampliá-la.",
+            "Abra os painéis de Contas, Caçada, Leilão e Alertas pelo botão 🧰. O Auto Hunt aparece para contas do plano Gold.",
+            "No menu ⋮ você pode ativar a reconexão automática e manter as contas rodando em segundo plano. Confira as opções de bateria do Android."
+        )
+        val finish = { getSharedPreferences("mh_onboarding", MODE_PRIVATE).edit().putBoolean("tour_done", true).apply() }
+        AlertDialog.Builder(this)
+            .setTitle("MultiHunt · ${step + 1} de ${steps.size}")
+            .setMessage(steps[step])
+            .setNegativeButton("Fechar tutorial") { _, _ -> finish() }
+            .setPositiveButton(if (step == steps.lastIndex) "Começar" else "Próximo") { _, _ ->
+                if (step == steps.lastIndex) finish() else showTutorial(step + 1)
+            }
             .show()
     }
 
