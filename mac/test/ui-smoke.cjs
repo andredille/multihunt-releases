@@ -38,8 +38,11 @@ server.listen(0,'127.0.0.1',()=>{
       accounts: ids.map((id, i) => ({ id, name: `Conta ${i + 1}`,
         url: `${process.env.MULTIHUNT_API}/game/${id}`, groupId: 'g1' })),
       // Simula a configuração antiga, que ainda não possuía tourDone.
-      ui: { activeId: 'a1', mode: 'grid', gridScope: 'all' },
+      ui: { activeId: 'a1', mode: 'grid', gridScope: 'all',
+        ...(process.env.MULTIHUNT_SMOKE_TOUR === '1' ? { tourDone: false } : {}) },
       autoHuntEnabledProfiles: ['p1'],
+      ...(process.env.MULTIHUNT_SMOKE_STALE_TOOLS === '1'
+        ? { tools: { auction: { intervalMin: 5 } } } : {}),
       autoHuntProfiles: [{ id: 'p1', name: 'Party teste', mode: 'party',
         leaderId: 'a1', followers: ids.slice(1), selectedAccounts: ids,
         characters, huntId: 'test-hunt', tier: 0, goal: 'normal',
@@ -73,6 +76,7 @@ async function run(){
   const ready=await js(`window.appReady===true`);
   const before=await js(`({diag:document.getElementById('huntDiagToggle').textContent,diagHandler:typeof document.getElementById('huntDiagToggle').onclick,autoHandler:typeof document.getElementById('autoHuntToggle').onclick,exportDisabled:document.getElementById('huntDiagExport').disabled})`);
   const hit=await js(`['huntDiagToggle','huntDiagExport','autoHuntToggle'].map(id=>{const b=document.getElementById(id),r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {id,x,y,hit:document.elementFromPoint(x,y)?.id}})`);
+  const tourBefore=await js(`!document.getElementById('tour').hidden`);
   win.webContents.sendInputEvent({type:'mouseDown',x:hit[0].x,y:hit[0].y,button:'left',clickCount:1});
   win.webContents.sendInputEvent({type:'mouseUp',x:hit[0].x,y:hit[0].y,button:'left',clickCount:1});
   await sleep(150);
@@ -81,14 +85,19 @@ async function run(){
   win.webContents.sendInputEvent({type:'mouseUp',x:hit[2].x,y:hit[2].y,button:'left',clickCount:1});
   await sleep(150);
   const auto=await js(`({open:!document.getElementById('autoHuntPanel').hidden,gate:!document.getElementById('gate').hidden})`);
-  console.log(JSON.stringify({ready,before,hit,diag,auto}));
+  const tourAfter=await js(`!document.getElementById('tour').hidden`);
+  const bridge=await js(`(async()=>{const ensured=await Tools.ensureBridge();if(typeof Tools.bridgeTick==='function'&&Tools._db()?.bridge) await Tools.bridgeTick();return {toolsReady:!!window.__mhToolsReady,bridgeReady:!!Tools._db()?.bridge,bridgeTick:typeof Tools.bridgeTick,ensured,licensePaid:Lic.pro,premiumType:typeof (await window.api.lic.premium())}})()`);
+  console.log(JSON.stringify({ready,before,hit,tourBefore,tourAfter,diag,auto,bridge}));
   const blockedByTour = hit.every(x => x.hit === 'tour') &&
     diag.label === 'Iniciar diagnóstico' && !auto.open;
   const ok = process.env.MULTIHUNT_EXPECT_TOUR_BLOCK === '1'
     ? ready && blockedByTour
     : ready && before.diagHandler === 'function' && before.autoHandler === 'function' &&
       hit.every(x => x.hit === x.id) && diag.label === 'Parar diagnóstico' &&
-      !diag.exportDisabled && auto.open;
+      !diag.exportDisabled && auto.open &&
+      (process.env.MULTIHUNT_SMOKE_TOUR !== '1' || (tourBefore && !tourAfter)) &&
+      (process.env.MULTIHUNT_SMOKE_STALE_TOOLS !== '1' ||
+        (bridge.toolsReady && bridge.bridgeReady && bridge.bridgeTick === 'function'));
   server.close(); app.exit(ok?0:1);
 }
 

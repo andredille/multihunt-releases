@@ -29,6 +29,8 @@ jobs:
           node --check src/boot.js
           ./node_modules/.bin/electron test/ui-smoke.cjs
           MULTIHUNT_SMOKE_SAVED=1 ./node_modules/.bin/electron test/ui-smoke.cjs
+          MULTIHUNT_SMOKE_SAVED=1 MULTIHUNT_SMOKE_TOUR=1 ./node_modules/.bin/electron test/ui-smoke.cjs
+          MULTIHUNT_SMOKE_SAVED=1 MULTIHUNT_SMOKE_STALE_TOOLS=1 ./node_modules/.bin/electron test/ui-smoke.cjs
           npm run bundle
           npm run dist:mac
           test -f "dist/MultiHunt-$VER.bundle.json"
@@ -67,5 +69,5 @@ jobs:
           VER=$(node -p "require('./mac/src/version.json').version")
           gh release create "mac-tester-v$VER" files/* --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "MultiHunt Mac tester $VER" \
-            --notes "Corrige o tutorial que interceptava cliques após atualizar uma instalação com contas existentes. Inclui suporte ao canal tester autenticado." \
+            --notes "Corrige o tutorial que interceptava cliques, recupera configurações antigas do painel e permite a leitura imediata da bridge pelo Auto Hunt. Inclui suporte ao canal tester autenticado." \
             --prerelease --latest=false

@@ -27,6 +27,18 @@ jobs:
         working-directory: mac
         env:
           MULTIHUNT_SMOKE_SAVED: '1'
+      - name: Tutorial permite clicar e fechar durante uso
+        run: ./node_modules/.bin/electron test/ui-smoke.cjs
+        working-directory: mac
+        env:
+          MULTIHUNT_SMOKE_SAVED: '1'
+          MULTIHUNT_SMOKE_TOUR: '1'
+      - name: Auto Hunt restaura painel antigo e disponibiliza bridge
+        run: ./node_modules/.bin/electron test/ui-smoke.cjs
+        working-directory: mac
+        env:
+          MULTIHUNT_SMOKE_SAVED: '1'
+          MULTIHUNT_SMOKE_STALE_TOOLS: '1'
       - name: Baixar pacote Mac publicado e conferir hash
         run: |
           curl -fL --retry 3 -o release.bundle.json https://github.com/andredille/multihunt-releases/releases/download/mac-v1.2.34/MultiHunt-1.2.34.bundle.json
