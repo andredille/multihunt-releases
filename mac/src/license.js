@@ -133,6 +133,7 @@ function accept(data) {
   premiumCache = premiumCache && p.plan !== 'free' ? premiumCache : null;
   setState({ status: 'in', user: { email: data.user?.email || p.email }, plan: planFrom(p), message: null });
   schedule();
+  void global.MULTIHUNT?.checkTesterUpdate?.(data.license);
 }
 
 function schedule() {
