@@ -1,0 +1,28 @@
+name: Publicar pacote Windows para testadores
+on:
+  push:
+    branches: [codex/tester-windows-135]
+permissions:
+  contents: write
+jobs:
+  tester:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir pacote e publicar pré-lançamento
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BUNDLE=files/MultiHunt-1.2.34.3.bundle.json
+          echo 'bfd1801339087f24e9ea4be233b453fa5e444b209d67774a75d94f62175a337c  files/MultiHunt-1.2.34.3.bundle.json' | sha256sum -c -
+          node -e "const b=require('./$BUNDLE'); if(b.version!=='1.2.34.3'||b.minShell!=='1.1.0') process.exit(1)"
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/windows-tester-v1.2.34.3"
+          jq -n --arg url "$BASE/MultiHunt-1.2.34.3.bundle.json" \
+            '{channel:"tester",platform:"windows",version:"1.2.34.3",minShell:"1.1.0",bundleUrl:$url,bundleSha256:"bfd1801339087f24e9ea4be233b453fa5e444b209d67774a75d94f62175a337c"}' \
+            > files/manifest-tester.json
+          gh release create windows-tester-v1.2.34.3 "$BUNDLE" files/manifest-tester.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title 'MultiHunt Windows tester 1.2.34.3' \
+            --notes 'Corrige tutorial, configuração antiga do painel e leitura da bridge do Auto Hunt.' \
+            --prerelease --latest=false
