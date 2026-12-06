@@ -44,10 +44,7 @@ function normalize(c) {
     a.zoom = Number(a.zoom) || 1;
     a.autoReloadMin = Number(a.autoReloadMin) || 0;
   }
-  // Uma atualização não deve abrir o tutorial sobre contas já configuradas.
-  const hadTourChoice = Object.prototype.hasOwnProperty.call(c.ui || {}, 'tourDone');
   c.ui = Object.assign(defaultConfig().ui, c.ui || {});
-  if (!hadTourChoice && c.accounts.length) c.ui.tourDone = true;
   if (!c.accounts.some((a) => a.id === c.ui.activeId)) c.ui.activeId = c.accounts[0]?.id ?? null;
   return c;
 }
@@ -104,7 +101,37 @@ function createPane(a) {
   cmd.addEventListener('dblclick', (e) => { e.stopPropagation(); if (!cleanOff.delete(a.id)) cleanOff.add(a.id); applyLayout(); });
   el.appendChild(cmd);
 
-  const p = { el, head, cmd, wv: null, timer: null };
+  const p = { el, head, cmd, wv: null, timer: null, recoveryTimer: null, recoveryAttempts: 0 };
+
+  // Se o servidor entregar código-fonte no lugar da página do jogo, esconda
+  // a resposta incorreta e tente voltar ao endereço configurado da conta.
+  const recovery = document.createElement('div');
+  recovery.className = 'page-recovery';
+  recovery.hidden = true;
+  recovery.innerHTML = '<div><strong>Não foi possível carregar a página do jogo</strong><p>O MultiHunt tentará abrir a conta novamente.</p><button type="button" class="primary">Tentar agora</button></div>';
+  recovery.querySelector('button').onclick = () => {
+    clearTimeout(p.recoveryTimer);
+    p.recoveryAttempts = 0;
+    try { p.wv?.loadURL(acc(a.id)?.url || DEFAULT_URL); } catch {}
+  };
+  el.appendChild(recovery);
+
+  function recoverPage(reason) {
+    if (!panes.has(a.id) || panes.get(a.id) !== p) return;
+    p.domReady = false;
+    recovery.hidden = false;
+    const retry = ++p.recoveryAttempts;
+    recovery.querySelector('p').textContent = retry <= 3
+      ? `Tentando novamente (${retry} de 3)…`
+      : 'A página continua indisponível. Toque em “Tentar agora” quando quiser repetir.';
+    try { window.api.reportError({ kind: 'game-page', message: reason, context: { host: new URL(p.wv?.getURL() || a.url).host } }); } catch {}
+    if (retry > 3) return;
+    clearTimeout(p.recoveryTimer);
+    p.recoveryTimer = setTimeout(() => {
+      if (panes.get(a.id) !== p) return;
+      try { p.wv?.loadURL(acc(a.id)?.url || DEFAULT_URL); } catch {}
+    }, [0, 3000, 10000, 30000][retry]);
+  }
 
   if (a.suspended) {
     const msg = document.createElement('div');
@@ -119,9 +146,26 @@ function createPane(a) {
     wv.setAttribute('allowpopups', '');
     wv.setAttribute('webpreferences', 'backgroundThrottling=no');
     wv.setAttribute('src', a.url);
-    wv.addEventListener('dom-ready', () => {
+    wv.addEventListener('dom-ready', async () => {
       const cur = acc(a.id);
-      if (!cur) return;
+      if (!cur || panes.get(a.id) !== p) return;
+      let page;
+      try {
+        page = await wv.executeJavaScript(`(() => {
+          const type = String(document.contentType || '').toLowerCase();
+          const sample = (document.body?.innerText || '').trim().slice(0, 1200);
+          const code = (sample.match(/\\b(?:function\\s+\\w+|const\\s+\\w+|var\\s+\\w+|document\\.\\w+|:host\\s*\\{|@media\\s*\\()/g) || []).length;
+          return { bad: /(?:javascript|ecmascript|text\\/css|application\\/json)/.test(type)
+            || ((type === 'text/plain' || document.querySelector('body > pre')) && code >= 1)
+            || (sample.length > 600 && code >= 3 && !document.querySelector('canvas, #root, #app')),
+            type };
+        })()`);
+      } catch { page = null; }
+      if (panes.get(a.id) !== p) return;
+      if (page?.bad) { recoverPage(`Resposta inesperada do jogo (${page.type || 'tipo desconhecido'})`); return; }
+      clearTimeout(p.recoveryTimer);
+      p.recoveryAttempts = 0;
+      recovery.hidden = true;
       wv.setZoomFactor(cur.zoom || 1);
       p.liteKey = null; // a página recarregou: o CSS do modo leve precisa ser aplicado de novo
       p.fps = null;
@@ -138,6 +182,9 @@ function createPane(a) {
     // Na grade, clicar dentro do jogo também muda o foco para esta conta.
     wv.addEventListener('focus', () => { if ((cfg.ui.mode === 'grid' || cfg.ui.mode === 'quad') && cfg.ui.activeId !== a.id) activate(a.id); });
     wv.addEventListener('did-navigate-in-page', onNav);
+    wv.addEventListener('did-fail-load', (e) => {
+      if (e.isMainFrame && e.errorCode !== -3) recoverPage(`Falha ao carregar o jogo (${e.errorCode})`);
+    });
     // Se a aba travar/crashar, recarrega sozinha.
     wv.addEventListener('render-process-gone', () => setTimeout(() => { try { wv.reload(); } catch {} }, 2000));
     wv.addEventListener('unresponsive', () => setTimeout(() => { try { wv.reload(); } catch {} }, 10000));
@@ -155,6 +202,7 @@ function destroyPane(id) {
   const p = panes.get(id);
   if (!p) return;
   clearInterval(p.timer);
+  clearTimeout(p.recoveryTimer);
   p.el.remove();
   panes.delete(id);
 }
@@ -721,7 +769,9 @@ async function deleteGroup(id) {
 // ------------------------------------------------------------------ exportar / importar
 function exportCfg() {
   // Só a organização (nomes, grupos, endereços). Senhas e cookies nunca saem daqui.
-  const blob = new Blob([JSON.stringify({ ...cfg, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+  const exported = { ...cfg, ui: { ...cfg.ui }, exportedAt: new Date().toISOString() };
+  delete exported.ui.tourDone; // o tutorial pertence a este dispositivo
+  const blob = new Blob([JSON.stringify(exported, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'multihunt-organizacao.json';
@@ -735,7 +785,9 @@ async function importCfg(file) {
   const f = await modal({ title: 'Importar organização', body: '<p>Isso substitui as abas e grupos atuais pelos do arquivo. Logins já salvos neste computador para as mesmas contas são mantidos.</p>', ok: 'Importar' });
   if (!f) return;
   for (const id of [...panes.keys()]) destroyPane(id);
+  const localTourDone = cfg.ui.tourDone;
   cfg = normalize(data);
+  cfg.ui.tourDone = localTourDone;
   enforceLimits();
   delete cfg.exportedAt;
   cfg.accounts.forEach(createPane);
@@ -853,7 +905,6 @@ document.addEventListener('click', (e) => {
 // ------------------------------------------------------------------ início
 (async function init() {
   await Lic.require(); // é preciso entrar com uma conta MultiHunt (grátis ou registrada)
-  // Chars e os painéis usam Tools ao criar as contas. Aguarda a tentativa local de recuperação.
   if (window.__mhToolsRecovery) await window.__mhToolsRecovery;
   cfg = normalize(await window.api.loadConfig());
   window.api.setErrorReports(cfg.ui.errorReports !== false);

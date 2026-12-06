@@ -16,11 +16,20 @@ const license = did => {
     until:'2027-11-24T00:00:00Z', trial:false, sid:'s', did, iat:Date.now(), exp:Date.now()+7200000 })).toString('base64url');
   return body+'.'+crypto.sign(null,Buffer.from(body),privateKey).toString('base64url');
 };
+let badPageRequests = 0;
 const server=http.createServer((req,res)=>{
   let raw=''; req.on('data',x=>raw+=x); req.on('end',()=>{
     const b=raw?JSON.parse(raw):{};
     const send=(code,obj)=>{res.writeHead(code,{'content-type':'application/json'});res.end(JSON.stringify(obj));};
     if(req.url.startsWith('/api/app/version')) return send(200,{version:'1.2.34'});
+    if(req.url.startsWith('/game/')) {
+      if(process.env.MULTIHUNT_SMOKE_BAD_PAGE === '1' && req.url === '/game/a1' && badPageRequests++ === 0) {
+        res.writeHead(200,{'content-type':'text/plain'});
+        return res.end(':host { display: flex; }\nconst app = document.createElement("div");\nfunction renderGame() { return app; }');
+      }
+      res.writeHead(200,{'content-type':'text/html'});
+      return res.end('<!doctype html><html><body><main id="app">Huntera teste carregado</main></body></html>');
+    }
     if(req.url==='/api/app/login'||req.url==='/api/app/refresh') return send(200,{refreshToken:'r',sessionId:'s',license:license(b.device?.id),user:{email:'test@example.test'}});
     if(req.url==='/api/app/premium') return send(200,{version:'1',code:'window.__huntera = null;'});
     return send(200,{ok:true,saved:0,next:60});
@@ -87,7 +96,8 @@ async function run(){
   const auto=await js(`({open:!document.getElementById('autoHuntPanel').hidden,gate:!document.getElementById('gate').hidden})`);
   const tourAfter=await js(`!document.getElementById('tour').hidden`);
   const bridge=await js(`(async()=>{const ensured=await Tools.ensureBridge();if(typeof Tools.bridgeTick==='function'&&Tools._db()?.bridge) await Tools.bridgeTick();return {toolsReady:!!window.__mhToolsReady,bridgeReady:!!Tools._db()?.bridge,bridgeTick:typeof Tools.bridgeTick,ensured,licensePaid:Lic.pro,premiumType:typeof (await window.api.lic.premium())}})()`);
-  console.log(JSON.stringify({ready,before,hit,tourBefore,tourAfter,diag,auto,bridge}));
+  const pageRecovery = await js(`({visible:!document.querySelector('.pane[data-id="a1"] .page-recovery')?.hidden,ready:!!panes.get('a1')?.domReady})`);
+  console.log(JSON.stringify({ready,before,hit,tourBefore,tourAfter,diag,auto,bridge,pageRecovery,badPageRequests}));
   const blockedByTour = hit.every(x => x.hit === 'tour') &&
     diag.label === 'Iniciar diagnóstico' && !auto.open;
   const ok = process.env.MULTIHUNT_EXPECT_TOUR_BLOCK === '1'
@@ -97,7 +107,9 @@ async function run(){
       !diag.exportDisabled && auto.open &&
       (process.env.MULTIHUNT_SMOKE_TOUR !== '1' || (tourBefore && !tourAfter)) &&
       (process.env.MULTIHUNT_SMOKE_STALE_TOOLS !== '1' ||
-        (bridge.toolsReady && bridge.bridgeReady && bridge.bridgeTick === 'function'));
+        (bridge.toolsReady && bridge.bridgeReady && bridge.bridgeTick === 'function')) &&
+      (process.env.MULTIHUNT_SMOKE_BAD_PAGE !== '1' ||
+        (badPageRequests >= 2 && !pageRecovery.visible && pageRecovery.ready));
   server.close(); app.exit(ok?0:1);
 }
 

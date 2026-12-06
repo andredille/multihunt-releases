@@ -10,6 +10,7 @@ const Backup = (() => {
   // Tira o que o app refaz sozinho (ícones, catálogos e médias) para o backup ficar pequeno.
   function strip(c) {
     const x = JSON.parse(JSON.stringify(c));
+    if (x.ui) delete x.ui.tourDone; // a conclusão do tutorial é local a cada dispositivo
     const t = x.tools || {};
     for (const k of ['icons', 'actionIcons', 'bossCatalog', 'huntStats', 'iconPlaceholders']) delete t[k];
     // segurança: só o endereço base de cada conta (sem parâmetros) e nada de moldes de requisição
@@ -53,6 +54,8 @@ const Backup = (() => {
       ok: 'Restaurar'
     });
     if (!ok) return;
+    if (!r.data.ui) r.data.ui = {};
+    r.data.ui.tourDone = cfg.ui.tourDone;
     await window.api.saveConfig(r.data);
     location.reload();
   }
