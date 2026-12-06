@@ -8,7 +8,28 @@
   const duration = ms => { const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000)); return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
   const latest = new Map(), rosters = new Map(), catalogs = new Map(), runs = new Map();
   const commands = root.createAutoHuntCommandRunner();
-  let selectedId = null, selectedRunId = null, message = 'Desativado', busy = false;
+  const persistentRecovery = true;
+  const enabledProfiles = () => Array.isArray(cfg?.autoHuntEnabledProfiles) ? cfg.autoHuntEnabledProfiles : [];
+  const attention = () => (cfg.autoHuntAttention ||= {});
+  const profileAttention = p => root.AutoHuntProfile.specs(p).map(s=>attention()[s.id]).find(Boolean);
+  const telemetry = (event,state,r,code,attempt) => root.AutoHuntTelemetry?.emit(event,state,{
+    profileId:r?.profileId,mode:r?.followers?.length?'party':'solo',huntId:r?.huntId,
+    accounts:r?.ids?.length||0,code,attempt });
+  const reasonCode = reason => {
+    const v=String(reason||'').toLowerCase();
+    if (/bridge|leitura|desconectad|conexão|não está aberta|fora do huntera/.test(v)) return 'connection';
+    if (/stamina/.test(v)) return 'stamina';
+    if (/morte/.test(v)) return 'death';
+    if (/personagem alterado/.test(v)) return 'character_changed';
+    if (/saída antecipada|término natural|motivo do fim/.test(v)) return 'hunt_end_unconfirmed';
+    if (/início não confirmado|seguidor não entrou/.test(v)) return 'hunt_start_unconfirmed';
+    if (/confirmação/.test(v)) return 'game_confirmation';
+    if (/party|convite/.test(v)) return 'party';
+    if (/plano gold|licença/.test(v)) return 'license';
+    return 'action_required';
+  };
+  const retryable = reason => /bridge|leitura|desconectad|conexão|não está aberta|fora do huntera|início não confirmado|seguidor não entrou|estado inconsistente|plano Gold indisponível/i.test(reason);
+  let selectedId = null, selectedRunId = null, message = 'Desativado', busy = false, bridgeLost = false;
   let catalogLoading = false, catalogRetryTimer = null;
   const idsOf = p => { root.AutoHuntProfile.normalize(p); return p.mode === 'party'
     ? [p.leaderId, ...p.followers].filter(Boolean) : p.selectedAccounts; };
@@ -55,7 +76,36 @@
     if (!r || !runs.has(r.id)) return;
     r.engine.stop(reason); r.report.event(null, reason, 'stop'); r.report.stop();
     cfg.autoHuntLastReports ||= {}; cfg.autoHuntLastReports[r.id] = r.report.view();
-    runs.delete(r.id); root.__mhMobileAutoHuntState?.(runs.size > 0); save(); say(r, reason);
+    runs.delete(r.id);
+    const manual = reason === 'Parado pelo usuário';
+    if (manual) {
+      if (!profileRuns({id:r.profileId}).length)
+        cfg.autoHuntEnabledProfiles = enabledProfiles().filter(id => id !== r.profileId);
+      delete attention()[r.id];
+      telemetry('stopped','off',r,'manual');
+    } else {
+      const code=reasonCode(reason);
+      const retry=retryable(reason), prior=attention()[r.id];
+      const since=prior?.retry && prior.code===code ? prior.since : Date.now();
+      const notified=prior?.notified===true || (!retry || Date.now()-since>=120000);
+      attention()[r.id] = { reason, code, at:Date.now(), since, retry,
+        retryAt:Date.now()+Math.min(120000,30000*((prior?.attempt||0)+1)),
+        attempt:(prior?.attempt||0)+1, notified };
+      telemetry(retry?'retry':'attention',retry?'recovering':'attention',r,code,(prior?.attempt||0)+1);
+      if (notified && !prior?.notified && typeof Chars !== 'undefined')
+        Chars.pushAlert(null,'autohunt',`Auto Hunt precisa de você: ${reason}`,true);
+    }
+    root.__mhMobileAutoHuntState?.(enabledProfiles().length > 0);
+    save(); say(r,reason);
+  }
+  function manualOff(p) {
+    for (const r of profileRuns(p)) stop(r,'Parado pelo usuário');
+    cfg.autoHuntEnabledProfiles=enabledProfiles().filter(id=>id!==p.id);
+    for (const spec of root.AutoHuntProfile.specs(p)) delete attention()[spec.id];
+    telemetry('stopped','off',{profileId:p.id,ids:idsOf(p),followers:p.followers,huntId:p.huntId},'manual');
+    message='Desligado pelo usuário';
+    root.__mhMobileAutoHuntState?.(enabledProfiles().length>0);
+    save(); fillProfiles(); renderStatus();
   }
   function selectedRun() { return selectedRunId ? runs.get(selectedRunId) : profileRuns(current())[0]; }
   function selectedCatalog() { return catalogs.get(current().mode === 'solo' ? idsOf(current())[0] : current().leaderId) || []; }
@@ -69,26 +119,42 @@
     view.value=selectedRunId||'';
     const r = selectedRun(), data = r?.report.view(), main = data?.people?.find(p => p.id === personKey(r.leaderId, r.names.get(r.leaderId)));
     const short = main?.hunting ? `${runs.size} ativo(s) · ${duration(main.sessionElapsedMs)} / ${duration(main.sessionLimitMs)}` : `${runs.size} ativo(s) · ${r?.message || message}`;
-    $('autoHuntStatus').textContent = runs.size ? short : message;
+    const intended=enabledProfiles().length;
+    $('autoHuntStatus').textContent = runs.size ? short : intended ? (profileAttention(p)?.reason || message || 'Reconectando…') : message;
     $('autoHuntStatus').title = r?.message || message;
-    $('autoHuntToggle').textContent = runs.size ? `Auto Hunt • ${runs.size}` : 'Auto Hunt';
+    $('autoHuntToggle').textContent = intended ? `Auto Hunt • ${intended}` : 'Auto Hunt';
+    if (persistentRecovery) {
+      const power = $('ahPower');
+      if (power) {
+        power.hidden = false;
+        const on=enabledProfiles().includes(p.id);
+        power.textContent = on ? '● Ligado' : '● Desligado';
+        power.className = on ? 'auto-hunt-power on' : 'auto-hunt-power off';
+        power.setAttribute('aria-pressed', String(on));
+      }
+    }
     $('ahMessage').textContent = r?.message || message;
     $('ahProfilesStatus').textContent = profiles().map(p => {
       const active = profileRuns(p);
-      return active.length ? active.map(x => `${p.name} / ${cfg.accounts.find(a=>a.id===x.leaderId)?.name||x.leaderId}: ${x.message}`).join(' · ') : `${p.name}: parado`;
+      if (!enabledProfiles().includes(p.id)) return `${p.name}: desligado`;
+      return root.AutoHuntProfile.specs(p).map(spec => {
+        const r=runs.get(spec.id), label=cfg.accounts.find(a=>a.id===spec.leaderId)?.name||spec.leaderId;
+        return `${p.name} / ${label}: ${r?.message || attention()[spec.id]?.reason || 'reconectando'}`;
+      }).join(' · ');
     }).join(' · ');
     $('ahBestProgress').textContent = r?.bestSummary || '';
     $('ahMembership').textContent = r ? r.ids.map(id => {
       const premium = r.membership.get(id), account = cfg.accounts.find(a => a.id === id)?.name || id;
       return `${account}: ${premium === true ? 'Premium' : premium === false ? 'Free' : 'não identificado'}`;
     }).join(' · ') : 'Tipo da conta Huntera: aguarde a leitura do jogo';
-    const active = profileRuns(current()).length > 0;
+    const active = enabledProfiles().includes(p.id);
     for (const id of ['ahProfileName','ahMode','ahLeader','ahHunt','ahTier','ahAltHunt','ahAltTier','ahRefresh','ahRefreshCharacters','ahAfterStamina','ahTrainingSkill','ahGoal','ahTuneAttacks','ahAutoDispatch']) $(id).disabled = active;
     $('ahFollowers').querySelectorAll('input').forEach(x => x.disabled = active);
     $('ahAccounts').querySelectorAll('input').forEach(x => x.disabled = active);
     $('ahBestHunts').querySelectorAll('input').forEach(x => x.disabled = active);
     $('ahCharacters').querySelectorAll('select').forEach(x => x.disabled = active);
-    $('ahStart').disabled = active || !idsOf(current()).length;
+    $('ahStart').disabled = profileRuns(p).length===root.AutoHuntProfile.specs(p).length || !idsOf(current()).length;
+    $('ahStart').textContent = active ? 'Retomar Auto Hunt' : 'Iniciar Auto Hunt';
     $('ahStop').disabled = !active;
     $('ahDeleteProfile').disabled = active;
     renderReport();
@@ -281,21 +347,29 @@
     if (!sameHunt && snaps.some(s => s.hunt || s.staminaDraining)) return 'Encerre outras caçadas antes de iniciar';
     return null;
   }
-  function begin() {
+  function begin(resume = false) {
     if (!Lic.can('autohunt')) {
+      if (resume) return;
       message = 'Auto Hunt disponível no Gold'; render();
       void Lic.upsell('Auto Hunt', 'gold'); return;
     }
-    const p = current(); if (profileRuns(p).length) return;
+    const p = current(); if (!resume && profileRuns(p).length===root.AutoHuntProfile.specs(p).length) return;
     const specs=root.AutoHuntProfile.specs(p);
+    if (!resume) for (const spec of specs) delete attention()[spec.id];
     if (!specs.length) { message='Escolha pelo menos uma conta'; render(); return; }
     for (const spec of specs) {
-      const problem=validate(effective(p,spec));
+    if (runs.has(spec.id) || (resume && attention()[spec.id] &&
+      (!attention()[spec.id].retry || Date.now()<attention()[spec.id].retryAt))) continue;
+      const problem=resume ? null : validate(effective(p,spec));
       if (problem) { message=`${cfg.accounts.find(a=>a.id===spec.leaderId)?.name||spec.leaderId}: ${problem}`; render(); return; }
+      if (!spec.ids.length || !spec.huntId || spec.ids.some(id => !cfg.accounts.some(a => a.id === id) || !effective(p,spec).characters?.[id]?.primary)) return;
     }
+    let created=0;
     for (const spec of specs) {
+      if (runs.has(spec.id) || (resume && attention()[spec.id] &&
+        (!attention()[spec.id].retry || Date.now()<attention()[spec.id].retryAt))) continue;
     const config=effective(p,spec), ids=spec.ids, names=new Map(ids.map(id=>[id,config.characters[id].primary]));
-    const already=ids.every(id=>snap(id).hunt?.id===spec.huntId&&snap(id).staminaDraining);
+    const already=ids.every(id=>snap(id)?.hunt?.id===spec.huntId&&snap(id)?.staminaDraining);
     const engine=root.createAutoHuntEngine({huntId:spec.huntId,tier:spec.tier,partySize:ids.length}); engine.start();
     const r = { id:spec.id, profileId:p.id, ids, leaderId:spec.leaderId, followers:ids.slice(1), names, huntId:spec.huntId,
       huntName:(catalogs.get(spec.leaderId)||[]).find(h=>h.id===spec.huntId)?.name || spec.huntId, tier:spec.tier,
@@ -306,12 +380,56 @@
       bestiaryHunts:(p.bestiaryHunts||[]).slice(), tuneAttacks:!!p.tuneAttacks, autoDispatch:p.autoDispatch!==false,
       bestCheckedStartAt:null, bestSelected:already, bestTargets:new Map(), bestCheckAt:0, bestLeaveAt:0,
       attackKey:null, attackDone:new Set(), attackPending:new Map(),
-      statusTimeouts:new Set(), inventoryWarning:new Map(), dispatchRuns:new Map(), membership:new Map(), message:'Preparando caçada…' };
-    for (const id of ids) r.report.record(personKey(id,names.get(id)), snap(id));
+      statusTimeouts:new Set(), inventoryWarning:new Map(), dispatchRuns:new Map(), membership:new Map(),
+      reconnectSince:0, reconnectAt:new Map(), reconnectNavigateAt:new Map(), message:'Preparando caçada…' };
+    for (const id of ids) if (snap(id)) r.report.record(personKey(id,names.get(id)), snap(id));
     r.report.event(null, already ? 'Auto Hunt assumiu caçada em andamento' : 'Auto Hunt iniciado', 'start');
-    runs.set(r.id,r); root.__mhMobileAutoHuntState?.(true); say(r,already ? 'Acompanhando caçada em andamento…' : 'Preparando caçada…');
+    runs.set(r.id,r); created++; root.__mhMobileAutoHuntState?.(true); say(r,already ? 'Acompanhando caçada em andamento…' : 'Preparando caçada…');
     }
+    if (!created) return;
+    cfg.autoHuntEnabledProfiles = [...new Set([...enabledProfiles(),p.id])];
+    telemetry(resume?'resumed':'started','running',profileRuns(p)[0],resume?'auto':'manual');
     fillProfiles(); save(); tick();
+  }
+  async function recover(r,id) {
+    const now=Date.now(), name=r.names.get(id), pane=panes.get(id), wv=pane?.wv;
+    if (!r.reconnectSince) {
+      r.reconnectSince=now;
+      r.report.event(personKey(id,name),`${name}: desconectado; Auto Hunt permanece ligado`,'warning');
+      telemetry('account-lost','recovering',r,'connection');
+    }
+    if (!r.reconnectNotified && now-r.reconnectSince>=120000 && typeof Chars!=='undefined') {
+      r.reconnectNotified=true;
+      Chars.pushAlert(null,'autohunt',`Auto Hunt aguarda reconexão de ${name} há 2 minutos`,true);
+      telemetry('attention','recovering',r,'connection');
+    }
+    if (!wv || !pane.domReady) { say(r,`${name}: aguardando abertura da conta`); return; }
+    let url;
+    try { url=new URL(wv.getURL()); } catch { say(r,`${name}: aguardando página do jogo`); return; }
+    if (url.protocol!=='https:' || url.hostname!=='huntera.com.br') {
+      say(r,`${name}: aguardando Huntera`); return;
+    }
+    if (url.pathname==='/characters') {
+      if (now-(r.reconnectAt.get(id)||0)<3000) { say(r,`${name}: reconectando…`); return; }
+      r.reconnectAt.set(id,now);
+      const confirm=await game(id,{type:'character-confirm',name});
+      if (confirm.sent) { say(r,`${name}: confirmando entrada…`); return; }
+      const play=await game(id,{type:'character-play',name});
+      if (play.sent) { say(r,`${name}: entrando no jogo…`); return; }
+      const select=await game(id,{type:'character-select',name});
+      say(r,select.sent?`${name}: personagem selecionado…`:`${name}: ${select.reason||'aguardando seleção'}`);
+      return;
+    }
+    if (url.pathname.startsWith('/game')) {
+      if (now-r.reconnectSince<60000) { say(r,`${name}: aguardando reconexão do jogo…`); return; }
+      if (now-(r.reconnectNavigateAt.get(id)||0)<90000) return;
+      r.reconnectNavigateAt.set(id,now);
+      try { await wv.loadURL('https://huntera.com.br/characters'); }
+      catch { say(r,`${name}: nova tentativa de abrir personagens em breve`); return; }
+      say(r,`${name}: abrindo seleção de personagens para reconectar…`);
+      return;
+    }
+    say(r,`${name}: aguardando login no Huntera…`);
   }
   function activeParty(r, statuses) {
     if (statuses.some(s => !s.inHunt || s.huntId !== r.huntId)) return false;
@@ -383,6 +501,10 @@
     if (action==='pause') { stop(r,'Pausado: stamina insuficiente'); return true; }
     if (snaps.some(s=>s.hunt||s.staminaDraining)) { say(r,'Aguardando saída da caçada'); return true; }
     if (action==='train') {
+      if (r.trainingConfirmed && r.trainingIds?.every(id=>statuses[r.ids.indexOf(id)].training)) {
+        say(r,'Treinando online; Auto Hunt permanece ligado'); return true;
+      }
+      if (r.trainingConfirmed) { r.trainingAt=0; r.trainingIds=null; r.trainingConfirmed=false; }
       if (!r.trainingAt) {
         if (low.some(id=>!statuses[r.ids.indexOf(id)].inCity)) { say(r,'Aguardando cidade para treino'); return true; }
         for (const id of low) {
@@ -393,7 +515,11 @@
         }
         r.trainingAt=Date.now(); r.trainingIds=low;
       }
-      if (r.trainingIds.every(id=>statuses[r.ids.indexOf(id)].training)) stop(r,'Treino online iniciado');
+      if (r.trainingIds.every(id=>statuses[r.ids.indexOf(id)].training)) {
+        r.trainingConfirmed=true;
+        telemetry('training','waiting',r,'stamina');
+        say(r,'Treinando online; Auto Hunt permanece ligado');
+      }
       else if (Date.now()-r.trainingAt>30000) stop(r,'Pausado: treino não confirmado');
       else say(r,'Aguardando confirmação do treino');
       return true;
@@ -515,9 +641,22 @@
     if (!r.tuneAttacks) return true;
     const key=`${r.huntId}:${r.ids.map(id=>r.names.get(id)).join('|')}`;
     if (r.attackKey!==key) { r.attackKey=key; r.attackDone.clear(); r.attackPending.clear(); }
-    const hunt=(catalogs.get(r.leaderId)||[]).find(h=>h.id===r.huntId);
+    let hunt=(catalogs.get(r.leaderId)||[]).find(h=>h.id===r.huntId);
+    if (persistentRecovery && !hunt?.monsters?.length && Date.now()-(r.catalogRetryAt||0)>=5000) {
+      r.catalogRetryAt=Date.now();
+      const out=await game(r.leaderId,{type:'catalog'});
+      if (out.ok && Array.isArray(out.hunts)) {
+        catalogs.set(r.leaderId,out.hunts.filter(h=>h.id&&h.name&&h.tiers?.length));
+        hunt=(catalogs.get(r.leaderId)||[]).find(h=>h.id===r.huntId);
+        if (hunt?.name) r.huntName=hunt.name;
+      }
+    }
     const db=typeof Tools!=='undefined' ? Tools._db()?.spells : null;
-    if (!hunt?.monsters?.length || !db) { stop(r,'Pausado: fraquezas ou lista de magias indisponíveis'); return false; }
+    if (!hunt?.monsters?.length || !db) {
+      if (persistentRecovery) say(r,'Aguardando fraquezas dos monstros e lista de magias do jogo…');
+      else stop(r,'Pausado: fraquezas ou lista de magias indisponíveis');
+      return false;
+    }
     const scores=weaknessScores(hunt);
     for (const id of r.ids) {
       if (r.attackDone.has(id)) continue;
@@ -616,9 +755,17 @@
       }
       if (r.switching) { await switchCharacters(r); return; }
       const snaps=r.ids.map(snap);
-      if (snaps.some(s=>!s)) { say(r,'Aguardando leitura das contas…'); return; }
+      if (snaps.some(s=>!s)) {
+        if (persistentRecovery) await recover(r,r.ids[snaps.findIndex(s=>!s)]);
+        else say(r,'Aguardando leitura das contas…');
+        return;
+      }
       for (let i=0;i<snaps.length;i++) {
-        const s=snaps[i]; if (!s.logged) { stop(r,'Pausado: conta desconectada'); return; }
+        const s=snaps[i]; if (!s.logged) {
+          if (persistentRecovery) await recover(r,r.ids[i]);
+          else stop(r,'Pausado: conta desconectada');
+          return;
+        }
         if (s.dead||s.health===0) { stop(r,'Pausado: morte'); return; }
         if (s.name!==r.names.get(r.ids[i])) { stop(r,'Pausado: personagem alterado'); return; }
         if (s.hunt&&s.hunt.id!==r.huntId) { stop(r,'Pausado: outra caçada ativa'); return; }
@@ -634,7 +781,12 @@
           }
           say(r,`${r.huntName}: ${s.reason}; nova tentativa em breve`); return;
         }
-        if (!s.ok||s.character!==r.names.get(id)) { stop(r,`Pausado: ${s.reason||'estado da conta mudou'}`); return; }
+        if (!s.ok||s.character!==r.names.get(id)) {
+          if (persistentRecovery && (!s.ok && /desconectado|bridge indisponível|conta não está aberta/i.test(s.reason||'')))
+            await recover(r,id);
+          else stop(r,`Pausado: ${s.reason||'estado da conta mudou'}`);
+          return;
+        }
         r.membership.set(id,s.premium);
         r.report.setMembership(personKey(id,r.names.get(id)),s.premium);
         if (r.statusTimeouts.delete(id))
@@ -643,12 +795,30 @@
         r.report.setRoutes(personKey(id,r.names.get(id)),s.dispatch);
         r.report.recordInventory(personKey(id,r.names.get(id)),s.carried);
       }
+      if (statuses.some(s=>s.training) && !snaps.some(s=>s.hunt)) {
+        say(r,'Treinando online; Auto Hunt permanece ligado'); return;
+      }
+      if (persistentRecovery && (r.reconnectSince || !r.started) && !r.switching) {
+        const active=snaps.every(s=>s.hunt?.id===r.huntId && s.staminaDraining===true);
+        if (r.reconnectSince) {
+          r.report.event(null,active?'Personagens reconectados na caçada':'Personagens reconectados; retomando caçada','info');
+          telemetry('account-restored',active?'running':'waiting',r,'connection');
+          r.reconnectSince=0; r.reconnectAt.clear(); r.reconnectNavigateAt.clear();
+          r.reconnectNotified=false;
+          r.engine.stop('Reconexão'); r.engine.start();
+          r.started=active; r.seenActive=active; r.adopting=active;
+          r.lastStartAt=active?Date.now():0;
+        } else if (active) {
+          r.started=true; r.seenActive=true; r.adopting=true; r.lastStartAt=Date.now();
+        }
+      }
       if (await handleDispatch(r,snaps,statuses) || !runs.has(r.id)) return;
       if (r.adopting) { if (!activeParty(r,statuses)) { stop(r,'Pausado: caçada atual não corresponde à party'); return; } r.adopting=false; }
       const leader=snaps[0], ending=statuses[0].huntReport;
       if (r.seenActive&&!leader.hunt&&ending?.huntId===r.huntId&&ending.endedAt!=null&&ending.endedAt!==r.lastReportAt) {
         r.lastReportAt=ending.endedAt; r.report.finish(personKey(r.leaderId,r.names.get(r.leaderId)),ending);
         r.report.event(null,`${r.names.get(r.leaderId)}: caçada encerrada (${ending.reason||'motivo desconhecido'})`,'end');
+        telemetry('hunt-end','waiting',r,ending.reason==='session'?'session':'game_report');
       }
       if (r.goal==='bestiary' && r.bestLeaveAt) {
         if (snaps.some(s=>s.hunt||s.staminaDraining)) {
@@ -684,7 +854,10 @@
         if (!await accept(r,statuses,snaps)||!runs.has(r.id)) return;
         if (r.started&&leader.hunt&&r.followers.some((_,i)=>!snaps[i+1].hunt)&&Date.now()-r.lastStartAt>90000) { stop(r,'Pausado: seguidor não entrou na caçada'); return; }
         if (r.started&&!r.seenActive&&Date.now()-r.lastStartAt>90000) { stop(r,'Pausado: início não confirmado'); return; }
-        if (r.started && !r.engine.restartDue) { say(r,leader.hunt?`${r.huntName}: ${state}`:state); return; }
+        if (r.started && !r.engine.restartDue) {
+          if (leader.hunt && attention()[r.id]?.retry) { delete attention()[r.id]; save(); }
+          say(r,leader.hunt?`${r.huntName}: ${state}`:state); return;
+        }
       } else if (snaps.some(s=>s.hunt||s.staminaDraining)) { stop(r,'Pausado: outra caçada começou'); return; }
       if (snaps.some(s=>s.hunt||s.staminaDraining)) { say(r,'Aguardando todos saírem da caçada'); return; }
       if (r.goal==='bestiary' && !r.bestSelected) {
@@ -696,16 +869,30 @@
       if (!await follow(r,statuses)||!runs.has(r.id)) return;
       const out=await game(r.leaderId,{type:'start-hunt',huntId:r.huntId,tier:r.tier,withTeam:!!r.followers.length,memberNames:r.followers.map(id=>r.names.get(id))});
       if (!out.ok) { stop(r,`Pausado: ${out.reason}`); return; }
+      if (attention()[r.id]?.retry) { delete attention()[r.id]; save(); }
       if (r.started) r.engine.acknowledgeRestart(); else r.started=true;
       r.seenActive=false; r.lastStartAt=Date.now();
       r.report.event(personKey(r.leaderId,r.names.get(r.leaderId)),`${r.names.get(r.leaderId)}: início de ${r.huntName} solicitado`,'hunt');
+      telemetry('hunt-start','waiting',r,'requested');
       say(r,`${r.huntName}: início solicitado${r.followers.length?' com party':''}`);
     } catch (e) { stop(r,`Pausado: ${String(e?.message||e).slice(0,100)}`); }
   }
   async function tick() { if (busy) return; busy=true; try { for (const r of [...runs.values()]) await runOne(r); } finally { busy=false; } }
   root.AutoHuntAlpha = {
     record(id,value) {
-      if (id===null&&!value) { for (const r of [...runs.values()]) stop(r,'Pausado: bridge indisponível'); return; }
+      if (id===null&&!value) {
+        if (persistentRecovery) {
+          if (!bridgeLost) for (const r of runs.values()) telemetry('bridge-lost','recovering',r,'bridge');
+          bridgeLost=true;
+          for (const r of runs.values()) say(r,'Aguardando leitura do jogo…');
+        }
+        else for (const r of [...runs.values()]) stop(r,'Pausado: bridge indisponível');
+        return;
+      }
+      if (bridgeLost && value?.logged) {
+        bridgeLost=false;
+        for (const r of runs.values()) telemetry('bridge-restored','running',r,'bridge');
+      }
       latest.set(id,{value,at:Date.now()});
       for (const r of runs.values()) if (r.ids.includes(id)&&value?.logged&&value.name===r.names.get(id)) {
         if (id===r.leaderId && r.started && value.hunt?.id===r.huntId && value.staminaDraining===true) {
@@ -728,17 +915,18 @@
       }
       renderStatus();
     },
-    stop() { for (const r of [...runs.values()]) stop(r,'Parado pelo usuário'); },
-    get running() { return runs.size>0; }, get message() { return selectedRun()?.message||message; },
+    stop() { for (const p of profiles()) if (enabledProfiles().includes(p.id)) manualOff(p); },
+    get running() { return enabledProfiles().length>0; }, get message() { return selectedRun()?.message||message; },
     usesAccount(id) { return [...runs.values()].some(r => r.ids.includes(id)); },
     wantsAccount(id) { return [...runs.values()].some(r=>r.ids.includes(id)) ||
+      profiles().some(p=>enabledProfiles().includes(p.id)&&idsOf(p).includes(id)) ||
       (!$('autoHuntPanel')?.hidden && idsOf(current()).includes(id)); },
     tick,
     get activeProfiles() { return [...runs.keys()]; }
   };
   function bindController() {
     if (root.__mhAutoHuntBound) return;
-    root.__mhAutoHuntBound = true;
+    root.__mhAutoHuntBound=true;
     $('autoHuntToggle').onclick=()=>{
       if (!Lic.can('autohunt')) { void Lic.upsell('Auto Hunt', 'gold'); return; }
       $('autoHuntPanel').hidden=false; fill(); if (!selectedCatalog().length) loadCatalog(); loadRosters();
@@ -770,13 +958,36 @@
     $('ahAutoDispatch').onchange=e=>{ current().autoDispatch=e.target.checked; save(); };
     $('ahAfterStamina').onchange=e=>{ current().afterStamina=e.target.value; $('ahTrainingRow').hidden=e.target.value!=='train'; save(); };
     $('ahTrainingSkill').onchange=e=>{ current().trainingSkill=e.target.value; save(); };
-    $('ahStart').onclick=begin; $('ahStop').onclick=()=>{ for(const r of profileRuns(current())) stop(r,'Parado pelo usuário'); fillProfiles(); };
+    $('ahStart').onclick=()=>begin(); $('ahStop').onclick=()=>manualOff(current());
+    if (persistentRecovery) $('ahPower').onclick=()=>{
+      if (enabledProfiles().includes(current().id)) manualOff(current()); else begin();
+    };
     $('ahExport').onclick=()=>{ const r=selectedRun(), data=r?.report.view()||cfg.autoHuntLastReports?.[selectedRunId]; if (!data) return;
       const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})), a=document.createElement('a');
       a.href=url; a.download=`multihunt-autohunt-${current().id}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); };
-    profiles(); fill(); setInterval(tick,2500); setInterval(renderStatus,1000);
+      profiles(); fill(); setInterval(tick,2500); setInterval(renderStatus,1000);
+      root.__mhMobileAutoHuntState?.(enabledProfiles().length>0);
+      root.AutoHuntTelemetry?.loginChanged();
+      if (persistentRecovery) setInterval(()=>{
+        if (!Lic.can('autohunt')) return;
+        const previous=selectedId;
+        for (const id of enabledProfiles()) {
+          const p=profiles().find(x=>x.id===id);
+          if (!p || profileRuns(p).length===root.AutoHuntProfile.specs(p).length) continue;
+          selectedId=id; begin(true);
+        }
+        selectedId=previous; renderStatus();
+      },5000);
+      setInterval(()=>{
+        for (const p of profiles()) if (enabledProfiles().includes(p.id)) {
+          for (const spec of root.AutoHuntProfile.specs(p)) {
+            const r=runs.get(spec.id), hold=attention()[spec.id];
+            telemetry('heartbeat',hold ? (hold.retry?'recovering':'attention') : r?.seenActive?'running':'waiting',
+              r || {profileId:p.id,ids:spec.ids,followers:spec.ids.slice(1),huntId:spec.huntId},hold?.code||'periodic');
+          }
+        }
+      },300000);
   }
-  // cfg é carregada pelo app após o login; DOMContentLoaded acontece antes disso.
   if (root.appReady) bindController();
-  else root.addEventListener('app-ready', bindController, { once: true });
+  else root.addEventListener('app-ready',bindController,{once:true});
 })(typeof window !== 'undefined' ? window : globalThis);
