@@ -37,7 +37,8 @@ server.listen(0,'127.0.0.1',()=>{
       groups: [{ id: 'g1', name: 'Geral', color: '#f0a63a', collapsed: false }],
       accounts: ids.map((id, i) => ({ id, name: `Conta ${i + 1}`,
         url: `${process.env.MULTIHUNT_API}/game/${id}`, groupId: 'g1' })),
-      ui: { activeId: 'a1', mode: 'grid', gridScope: 'all', tourDone: true },
+      // Simula a configuração antiga, que ainda não possuía tourDone.
+      ui: { activeId: 'a1', mode: 'grid', gridScope: 'all' },
       autoHuntEnabledProfiles: ['p1'],
       autoHuntProfiles: [{ id: 'p1', name: 'Party teste', mode: 'party',
         leaderId: 'a1', followers: ids.slice(1), selectedAccounts: ids,
@@ -81,7 +82,13 @@ async function run(){
   await sleep(150);
   const auto=await js(`({open:!document.getElementById('autoHuntPanel').hidden,gate:!document.getElementById('gate').hidden})`);
   console.log(JSON.stringify({ready,before,hit,diag,auto}));
-  const ok=ready&&before.diagHandler==='function'&&before.autoHandler==='function'&&diag.label==='Parar diagnóstico'&&!diag.exportDisabled&&auto.open;
+  const blockedByTour = hit.every(x => x.hit === 'tour') &&
+    diag.label === 'Iniciar diagnóstico' && !auto.open;
+  const ok = process.env.MULTIHUNT_EXPECT_TOUR_BLOCK === '1'
+    ? ready && blockedByTour
+    : ready && before.diagHandler === 'function' && before.autoHandler === 'function' &&
+      hit.every(x => x.hit === x.id) && diag.label === 'Parar diagnóstico' &&
+      !diag.exportDisabled && auto.open;
   server.close(); app.exit(ok?0:1);
 }
 

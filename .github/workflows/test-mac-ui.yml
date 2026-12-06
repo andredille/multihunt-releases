@@ -38,3 +38,4 @@ jobs:
         env:
           MULTIHUNT_SMOKE_SAVED: '1'
           MULTIHUNT_SMOKE_BUNDLE: release.bundle.json
+          MULTIHUNT_EXPECT_TOUR_BLOCK: '1'
