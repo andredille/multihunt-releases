@@ -51,6 +51,7 @@ function saveNow() {
     autoHuntProfiles: cfg.autoHuntProfiles || [], autoHuntLastReports: cfg.autoHuntLastReports || {},
     autoHuntEnabledProfiles: cfg.autoHuntEnabledProfiles || [],
     autoHuntAttention: cfg.autoHuntAttention || {},
+    autoHuntOutsideSince: cfg.autoHuntOutsideSince || {},
     autoHuntTelemetryQueue: cfg.autoHuntTelemetryQueue || [] })); } catch {}
 }
 function save() {
@@ -324,6 +325,7 @@ window.api = {
     autoHuntProfiles: saved.autoHuntProfiles, autoHuntLastReports: saved.autoHuntLastReports || {},
     autoHuntEnabledProfiles: saved.autoHuntEnabledProfiles || [],
     autoHuntAttention: saved.autoHuntAttention || {},
+    autoHuntOutsideSince: saved.autoHuntOutsideSince || {},
     autoHuntTelemetryQueue: saved.autoHuntTelemetryQueue || []
   };
   window.__mhSetState(N.state());
