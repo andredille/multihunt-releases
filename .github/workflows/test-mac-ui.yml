@@ -1,0 +1,24 @@
+name: Verificar cliques da interface Mac sem publicar
+on:
+  push:
+    branches: [codex/tester-channel-mac]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mac/package-lock.json
+      - name: Instalar dependências
+        run: npm ci
+        working-directory: mac
+      - name: Clicar em Diagnóstico e Auto Hunt no Electron
+        run: ./node_modules/.bin/electron test/ui-smoke.cjs
+        working-directory: mac
