@@ -12,9 +12,39 @@
   const enabledProfiles = () => Array.isArray(cfg?.autoHuntEnabledProfiles) ? cfg.autoHuntEnabledProfiles : [];
   const attention = () => (cfg.autoHuntAttention ||= {});
   const profileAttention = p => root.AutoHuntProfile.specs(p).map(s=>attention()[s.id]).find(Boolean);
-  const telemetry = (event,state,r,code,attempt) => root.AutoHuntTelemetry?.emit(event,state,{
+  const telemetry = (event,state,r,code,attempt,extra={}) => root.AutoHuntTelemetry?.emit(event,state,{
     profileId:r?.profileId,mode:r?.followers?.length?'party':'solo',huntId:r?.huntId,
-    accounts:r?.ids?.length||0,code,attempt });
+    accounts:r?.ids?.length||0,code,attempt,...extra });
+  const outsideSince = () => {
+    if (!cfg.autoHuntOutsideSince || typeof cfg.autoHuntOutsideSince !== 'object' ||
+        Array.isArray(cfg.autoHuntOutsideSince)) cfg.autoHuntOutsideSince = {};
+    return cfg.autoHuntOutsideSince;
+  };
+  function diagnosticCharacter(r,id,now,report) {
+    const name=r.names.get(id), current=snap(id), hunting=!!current?.hunt && current.staminaDraining===true;
+    const key=`${r.profileId}:${id}:${name}`, since=outsideSince();
+    if (hunting) delete since[key];
+    else if (!Number.isFinite(since[key])) since[key]=now;
+    const person=report?.people?.find(p=>p.id===personKey(id,name));
+    const dispatch=r.dispatchRuns.get(id);
+    return { account:cfg.accounts.find(a=>a.id===id)?.name||'',name,
+      gamePremium:typeof r.membership.get(id)==='boolean'?r.membership.get(id):null,
+      hunting,huntId:current?.hunt?.id||r.huntId,huntName:current?.hunt?.name||r.huntName,
+      staminaMs:current?.staminaMs,sessionLeftMs:current?.huntSessionRemainingMs,
+      outsideSince:hunting?null:since[key],outsideMs:hunting?0:now-since[key],
+      activeMs:person?.activeMs,xpGained:person?.xpGained,xpLost:person?.xpLost,
+      deaths:person?.deaths,lootValue:person?.lootValue,waste:person?.waste,
+      dispatchSell:person?.routes?.sell,dispatchDepot:person?.routes?.depot,
+      dispatchGuild:person?.routes?.guild,
+      dispatchPhase:dispatch?.phase||'idle',dispatchNextAt:dispatch?.nextAt,
+      dispatchLastAt:dispatch?.at,dispatchSelected:dispatch?.selected?.length||0 };
+  }
+  function diagnosticSnapshot(r,code='periodic') {
+    if (!r?.report || !r?.ids) return;
+    const now=Date.now(), report=r.report.view(now);
+    const characters=r.ids.slice(0,30).map(id=>diagnosticCharacter(r,id,now,report));
+    telemetry('snapshot',characters.some(c=>c.hunting)?'running':'waiting',r,code,0,{characters});
+  }
   const reasonCode = reason => {
     const v=String(reason||'').toLowerCase();
     if (/bridge|leitura|desconectad|conexão|não está aberta|fora do huntera/.test(v)) return 'connection';
@@ -389,6 +419,7 @@
     if (!created) return;
     cfg.autoHuntEnabledProfiles = [...new Set([...enabledProfiles(),p.id])];
     telemetry(resume?'resumed':'started','running',profileRuns(p)[0],resume?'auto':'manual');
+    for (const run of profileRuns(p)) diagnosticSnapshot(run,resume?'resumed':'started');
     fillProfiles(); save(); tick();
   }
   async function recover(r,id) {
@@ -696,12 +727,18 @@
       const key=personKey(id,r.names.get(id));
       const defer=(reason,minutes=5)=>{
         d.phase=null; d.selected=[]; d.nextAt=Date.now()+minutes*60000;
-        if (d.warning!==reason) { d.warning=reason; r.report.event(key,`${r.names.get(id)}: despacho adiado (${reason})`,'warning'); }
+        if (d.warning!==reason) {
+          d.warning=reason; r.report.event(key,`${r.names.get(id)}: despacho adiado (${reason})`,'warning');
+          telemetry('dispatch-deferred','waiting',r,reasonCode(reason),0,
+            {character:diagnosticCharacter(r,id,Date.now(),r.report.view())});
+        }
       };
       if (d.phase==='verify') {
         if (control.cooldownEndsAt>now) {
           d.phase=null; d.selected=[]; d.nextAt=now+interval; d.warning=null;
           r.report.event(key,`${r.names.get(id)}: jogo aceitou o despacho; próxima tentativa em ${control.premium===true?32:62} min`,'dispatch');
+          telemetry('dispatch-accepted','running',r,'confirmed',0,
+            {character:diagnosticCharacter(r,id,now,r.report.view())});
         } else if (now-d.at>20000) defer('o jogo não confirmou o despacho',control.premium===true?32:62);
         return true;
       }
@@ -736,7 +773,10 @@
           defer(out.reason||'confirmação indisponível'); return true;
         }
         d.phase='verify'; d.at=Date.now();
-        r.report.event(key,`${r.names.get(id)}: despacho do loot solicitado ao jogo`,'dispatch'); return true;
+        r.report.event(key,`${r.names.get(id)}: despacho do loot solicitado ao jogo`,'dispatch');
+        telemetry('dispatch-request','running',r,'requested',0,
+          {character:diagnosticCharacter(r,id,Date.now(),r.report.view())});
+        return true;
       }
     }
     return false;
@@ -819,6 +859,7 @@
         r.lastReportAt=ending.endedAt; r.report.finish(personKey(r.leaderId,r.names.get(r.leaderId)),ending);
         r.report.event(null,`${r.names.get(r.leaderId)}: caçada encerrada (${ending.reason||'motivo desconhecido'})`,'end');
         telemetry('hunt-end','waiting',r,ending.reason==='session'?'session':'game_report');
+        diagnosticSnapshot(r,'hunt_end');
       }
       if (r.goal==='bestiary' && r.bestLeaveAt) {
         if (snaps.some(s=>s.hunt||s.staminaDraining)) {
@@ -874,6 +915,7 @@
       r.seenActive=false; r.lastStartAt=Date.now();
       r.report.event(personKey(r.leaderId,r.names.get(r.leaderId)),`${r.names.get(r.leaderId)}: início de ${r.huntName} solicitado`,'hunt');
       telemetry('hunt-start','waiting',r,'requested');
+      diagnosticSnapshot(r,'hunt_start');
       say(r,`${r.huntName}: início solicitado${r.followers.length?' com party':''}`);
     } catch (e) { stop(r,`Pausado: ${String(e?.message||e).slice(0,100)}`); }
   }
@@ -893,6 +935,7 @@
         bridgeLost=false;
         for (const r of runs.values()) telemetry('bridge-restored','running',r,'bridge');
       }
+      const previous=latest.get(id)?.value;
       latest.set(id,{value,at:Date.now()});
       for (const r of runs.values()) if (r.ids.includes(id)&&value?.logged&&value.name===r.names.get(id)) {
         if (id===r.leaderId && r.started && value.hunt?.id===r.huntId && value.staminaDraining===true) {
@@ -901,6 +944,15 @@
           if (!r.seenActive) { r.seenActive=true; say(r,`${r.huntName}: ${state}`); }
         }
         r.report.record(personKey(id,value.name),value);
+        const wasHunting=!!previous?.hunt && previous.staminaDraining===true;
+        const isHunting=!!value?.hunt && value.staminaDraining===true;
+        if (wasHunting!==isHunting) {
+          const key=`${r.profileId}:${id}:${value.name}`;
+          if (isHunting) delete outsideSince()[key]; else outsideSince()[key]=Date.now();
+          telemetry(isHunting?'hunt-enter':'hunt-exit',isHunting?'running':'waiting',r,
+            isHunting?'confirmed':'observed',0,
+            {character:diagnosticCharacter(r,id,Date.now(),r.report.view())});
+        }
         if (value.carried?.ok) {
           r.report.recordInventory(personKey(id,value.name),value.carried);
           if (r.inventoryWarning.get(id)) {
@@ -982,8 +1034,9 @@
         for (const p of profiles()) if (enabledProfiles().includes(p.id)) {
           for (const spec of root.AutoHuntProfile.specs(p)) {
             const r=runs.get(spec.id), hold=attention()[spec.id];
-            telemetry('heartbeat',hold ? (hold.retry?'recovering':'attention') : r?.seenActive?'running':'waiting',
-              r || {profileId:p.id,ids:spec.ids,followers:spec.ids.slice(1),huntId:spec.huntId},hold?.code||'periodic');
+            if (r) diagnosticSnapshot(r,hold?.code||'periodic');
+            else telemetry('heartbeat',hold ? (hold.retry?'recovering':'attention') : 'waiting',
+              {profileId:p.id,ids:spec.ids,followers:spec.ids.slice(1),huntId:spec.huntId},hold?.code||'periodic');
           }
         }
       },300000);

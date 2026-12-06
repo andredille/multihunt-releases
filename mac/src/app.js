@@ -788,6 +788,8 @@ async function importCfg(file) {
   const localTourDone = cfg.ui.tourDone;
   cfg = normalize(data);
   cfg.ui.tourDone = localTourDone;
+  cfg.autoHuntTelemetryQueue = [];
+  cfg.autoHuntOutsideSince = {};
   enforceLimits();
   delete cfg.exportedAt;
   cfg.accounts.forEach(createPane);
