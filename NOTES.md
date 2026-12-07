@@ -1,1 +1,1 @@
-MultiHunt tester 1.2.36.2: biblioteca interna de itens, preços do leilão e caçadas, com busca, categorias, histórico e detalhes de drops. Requer a rota /api/app/library do site (PR #39).
+MultiHunt tester 1.2.36.3: biblioteca interna de itens, preços e caçadas. Plano gratuito: busca de itens e prévia de caçadas. Prata e Gold: ranking completo e histórico de preços. Requer a rota /api/app/library do site (PR #39).
