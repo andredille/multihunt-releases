@@ -150,7 +150,7 @@ window.__mhOpen = (which) => {
   if (!window.appReady) return;
   which = which || Tools.tab || 'accounts';
   if (which === 'autohunt' && !Lic.can('autohunt')) { Lic.upsell('Auto Hunt', 'gold'); return; }
-  if (!Lic.pro) { N.panel(false); Lic.upsell('Os painéis de Contas, Caçada, Leilão, Biblioteca e Alertas'); return; }
+  if (!Lic.pro && which !== 'library') { N.panel(false); Lic.upsell('Os painéis de Contas, Caçada, Leilão e Alertas'); return; }
   if (!window.__mhToolsReady) { window.__mhPendingOpen = which; return; }
   if (which === 'autohunt') {
     if (Tools.tab !== 'hunt') document.getElementById('btnToolHunt').click();

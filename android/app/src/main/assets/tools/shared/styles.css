@@ -72,6 +72,7 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: r
 body:not(.grid):not(.pip) #gridScope, body:not(.grid) #gridCols, body.quad #gridCols, body:not(.pip) #pipSize, body.pip-left #pipSize { display: none; }
 body.free .seg button[data-mode]:not([data-mode="tabs"])::after,
 body.free .tool-btn::after { content: " 🔒"; font-size: 10px; }
+body.free #btnToolLibrary::after { content: none; }
 
 #views { flex: 1; position: relative; min-height: 0; }
 .pane { position: absolute; inset: 0; display: flex; flex-direction: column; visibility: hidden; z-index: 0; }

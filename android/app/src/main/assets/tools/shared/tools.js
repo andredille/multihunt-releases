@@ -967,13 +967,25 @@ const Tools = (() => {
     DB = await window.api.getData();
     T();
     if (!Lic.pro) {
-      // plano gratuito: painéis bloqueados, nada é lido do jogo
+      // Plano gratuito: a biblioteca usa a prévia do site, sem ler o jogo.
       const lock = (what) => () => Lic.upsell(what);
       document.getElementById('btnToolHunt').onclick = lock('O conselheiro de caçada');
       document.getElementById('btnToolAuction').onclick = lock('O monitor do leilão');
-      document.getElementById('btnToolLibrary').onclick = lock('A biblioteca de itens e caçadas');
+      document.getElementById('btnToolLibrary').onclick = () => open('library');
       document.getElementById('btnToolChars').onclick = lock('O resumo das contas');
       document.getElementById('btnToolAlerts').onclick = lock('A central de alertas');
+      document.getElementById('btnToolsClose').onclick = () => open(tab);
+      const body = document.getElementById('toolsBody');
+      Library.bind(body);
+      body.addEventListener('click', onClick);
+      body.addEventListener('change', onChange);
+      body.addEventListener('keydown', onKey);
+      window.__mhToolsReady = true;
+      if (window.__mhPendingOpen) {
+        const pending = window.__mhPendingOpen;
+        window.__mhPendingOpen = null;
+        window.__mhOpen(pending);
+      }
       return;
     }
     if (typeof Chars !== 'undefined') { Chars.bindSide(); Chars.renderSide(); setInterval(Chars.renderSide, 5000); }
