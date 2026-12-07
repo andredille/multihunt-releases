@@ -502,3 +502,16 @@ table.mini tr.dim { opacity: .55; }
   background: var(--accent, #f0a63a); color: #1a1206; font-weight: 700; font-size: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.5); cursor: pointer; opacity: .9; }
 .pane-cmd:hover { opacity: 1; }
 .pane-cmd[hidden] { display: none; }
+
+/* Biblioteca de itens e caçadas */
+.library-row { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; text-align:left; cursor:pointer; }
+.library-row small { display:block; margin-top:3px; color:#9ca6b5; font-size:11px; font-weight:normal; }
+.library-row b { white-space:nowrap; }
+.library-item-title { display:flex; align-items:center; gap:10px; min-width:0; }
+.library-icon { width:36px; height:36px; flex:none; object-fit:contain; image-rendering:pixelated; }
+.library-price { text-align:right; white-space:nowrap; }
+.library-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin:10px 0; }
+.library-field { display:flex; flex-direction:column; gap:2px; overflow-wrap:anywhere; }
+.library-field span { color:#9ca6b5; font-size:11px; }
+.library-chart { width:100%; max-height:140px; background:#1c222e; border-radius:5px; }
+.library-pages { justify-content:space-between; align-items:center; }

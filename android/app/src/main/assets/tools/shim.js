@@ -150,14 +150,14 @@ window.__mhOpen = (which) => {
   if (!window.appReady) return;
   which = which || Tools.tab || 'accounts';
   if (which === 'autohunt' && !Lic.can('autohunt')) { Lic.upsell('Auto Hunt', 'gold'); return; }
-  if (!Lic.pro) { N.panel(false); Lic.upsell('Os painéis de Contas, Caçada, Leilão e Alertas'); return; }
+  if (!Lic.pro) { N.panel(false); Lic.upsell('Os painéis de Contas, Caçada, Leilão, Biblioteca e Alertas'); return; }
   if (!window.__mhToolsReady) { window.__mhPendingOpen = which; return; }
   if (which === 'autohunt') {
     if (Tools.tab !== 'hunt') document.getElementById('btnToolHunt').click();
     document.getElementById('autoHuntToggle').click();
     return;
   }
-  const btn = { accounts: 'btnToolChars', hunt: 'btnToolHunt', auction: 'btnToolAuction', alerts: 'btnToolAlerts' }[which];
+  const btn = { accounts: 'btnToolChars', hunt: 'btnToolHunt', auction: 'btnToolAuction', library: 'btnToolLibrary', alerts: 'btnToolAlerts' }[which];
   if (Tools.tab !== which) document.getElementById(btn).click();
 };
 
@@ -296,6 +296,13 @@ window.api = {
     async drops(action, extra) {
       try {
         const r = await srv('/api/app/drops', Object.assign({ action }, extra || {}), 20000);
+        return r.status === 200 ? r.data : { error: r.data.error || 'falha', status: r.status };
+      } catch { return { error: 'sem conexão' }; }
+    },
+    async library(action, extra) {
+      if (!N.loggedIn()) return { error: 'sem conta', status: 401 };
+      try {
+        const r = await srv('/api/app/library', Object.assign({ action }, extra || {}), 20000);
         return r.status === 200 ? r.data : { error: r.data.error || 'falha', status: r.status };
       } catch { return { error: 'sem conexão' }; }
     },

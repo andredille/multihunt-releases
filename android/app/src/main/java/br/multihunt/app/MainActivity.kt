@@ -198,7 +198,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
         if (!started) return
         if (show) {
             if (tab == "autohunt" && !License.plan.can("autohunt")) { upsellGold(); return }
-            if (!License.plan.pro) { upsellDialog("Os painéis de Contas, Caçada, Leilão e Alertas fazem parte dos planos Prata e Gold."); return }
+            if (!License.plan.pro) { upsellDialog("Os painéis de Contas, Caçada, Leilão, Biblioteca e Alertas fazem parte dos planos Prata e Gold."); return }
             val t = ensureTools()
             val parent = toolsHost.parent as View
             toolsHost.layoutParams = (toolsHost.layoutParams as FrameLayout.LayoutParams).apply {

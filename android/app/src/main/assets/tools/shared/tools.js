@@ -525,9 +525,11 @@ const Tools = (() => {
     document.body.classList.toggle('tools-open', !!tab);
     document.getElementById('btnToolHunt').classList.toggle('on', tab === 'hunt');
     document.getElementById('btnToolAuction').classList.toggle('on', tab === 'auction');
+    document.getElementById('btnToolLibrary').classList.toggle('on', tab === 'library');
     document.getElementById('btnToolChars').classList.toggle('on', tab === 'accounts');
     document.getElementById('btnToolAlerts').classList.toggle('on', tab === 'alerts');
     if (tab === 'auction') { const rs = new Set(T().auction.items.map((x) => x.range || '24h')); for (const r of rs) Shared.load(r); }
+    if (tab === 'library') Library.open();
     render();
   }
 
@@ -535,8 +537,8 @@ const Tools = (() => {
     if (!tab || !DB) return;
     const body = document.getElementById('toolsBody');
     const scroll = body.scrollTop;
-    document.getElementById('toolsTitle').textContent = tab === 'hunt' ? '⚔ Caçada' : tab === 'auction' ? '💰 Monitor de leilão' : tab === 'alerts' ? '🔔 Alertas' : '👤 Contas';
-    body.innerHTML = tab === 'hunt' ? huntHtml() : tab === 'auction' ? auctionHtml() : tab === 'alerts' ? Chars.alertsHtml() : Chars.html();
+    document.getElementById('toolsTitle').textContent = tab === 'hunt' ? '⚔ Caçada' : tab === 'auction' ? '💰 Monitor de leilão' : tab === 'library' ? '📚 Biblioteca' : tab === 'alerts' ? '🔔 Alertas' : '👤 Contas';
+    body.innerHTML = tab === 'hunt' ? huntHtml() : tab === 'auction' ? auctionHtml() : tab === 'library' ? Library.html() : tab === 'alerts' ? Chars.alertsHtml() : Chars.html();
     body.scrollTop = scroll;
   }
 
@@ -863,6 +865,7 @@ const Tools = (() => {
 
   // ------------------------------------------------------------------ eventos do painel
   function onClick(e) {
+    if (tab === 'library') { const lib = e.target.closest('[data-lib]'); if (lib) Library.click(lib); return; }
     const el = e.target.closest('[data-act]');
     if (!el || el.tagName === 'SELECT' || el.tagName === 'INPUT' && el.type !== 'checkbox') return;
     const t = T(), i = Number(el.dataset.i), act = el.dataset.act;
@@ -923,6 +926,7 @@ const Tools = (() => {
   }
 
   function onChange(e) {
+    if (tab === 'library') { Library.change(e.target); return; }
     const el = e.target;
     const act = el.dataset.act;
     if (!act) return;
@@ -949,6 +953,7 @@ const Tools = (() => {
   }
 
   function onKey(e) {
+    if (tab === 'library') { Library.key(e.target, e); return; }
     if (e.key !== 'Enter') return;
     const act = e.target.dataset.act;
     if (act === 'addMonInput') document.querySelector('[data-act=addMon]').click();
@@ -966,6 +971,7 @@ const Tools = (() => {
       const lock = (what) => () => Lic.upsell(what);
       document.getElementById('btnToolHunt').onclick = lock('O conselheiro de caçada');
       document.getElementById('btnToolAuction').onclick = lock('O monitor do leilão');
+      document.getElementById('btnToolLibrary').onclick = lock('A biblioteca de itens e caçadas');
       document.getElementById('btnToolChars').onclick = lock('O resumo das contas');
       document.getElementById('btnToolAlerts').onclick = lock('A central de alertas');
       return;
@@ -976,11 +982,13 @@ const Tools = (() => {
     const retry = setInterval(async () => { if (DB.bridge) return clearInterval(retry); DB.bridge = await window.api.lic.premium(); }, 60000);
     document.getElementById('btnToolHunt').onclick = () => open('hunt');
     document.getElementById('btnToolAuction').onclick = () => open('auction');
+    document.getElementById('btnToolLibrary').onclick = () => open('library');
     document.getElementById('btnToolChars').onclick = () => open('accounts');
     document.getElementById('btnToolAlerts').onclick = () => open('alerts');
     if (typeof Chars !== 'undefined') Chars.updateBell();
     document.getElementById('btnToolsClose').onclick = () => open(tab);
     const body = document.getElementById('toolsBody');
+    Library.bind(body);
     body.addEventListener('click', onClick);
     body.addEventListener('change', onChange);
     body.addEventListener('keydown', onKey);

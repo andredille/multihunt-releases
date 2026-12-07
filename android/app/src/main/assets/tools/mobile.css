@@ -7,6 +7,8 @@ body { display: block; background: var(--panel); -webkit-tap-highlight-color: tr
 .m-tabs { display: flex; gap: 4px; flex: 1; overflow-x: auto; }
 .m-tabs .tool-btn { padding: 7px 10px; white-space: nowrap; }
 .m-tabs .tool-btn.on { background: var(--accent); color: #1b1300; border-color: var(--accent); }
+.library-row { gap: 8px; }
+.library-price { font-size: 11px; }
 body.tools-open .tool-btn .lbl { display: inline; }
 #toolsScroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 40px; }
 #toolsBody { overflow: visible; padding: 8px 10px 30px; }
