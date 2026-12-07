@@ -193,6 +193,7 @@ ipcMain.handle('lic:backup', (_e, data) => License.backup(data));
 ipcMain.handle('lic:restore', () => License.restore());
 ipcMain.handle('lic:auction', (_e, action, extra) => License.auction(String(action || ''), extra && typeof extra === 'object' ? extra : {}));
 ipcMain.handle('lic:drops', (_e, action, extra) => License.drops(String(action || ''), extra && typeof extra === 'object' ? extra : {}));
+ipcMain.handle('lic:library', (_e, action, extra) => License.library(String(action || ''), extra && typeof extra === 'object' ? extra : {}));
 ipcMain.handle('lic:syncStatus', (_e, chars) => License.syncStatus(chars));
 ipcMain.handle('lic:syncCatalog', (_e, action, extra) => License.syncCatalog(String(action || ''), extra && typeof extra === 'object' ? extra : {}));
 ipcMain.handle('lic:autoHuntLog', (_e, events) => License.autoHuntLog(events));

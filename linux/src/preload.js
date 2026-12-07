@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('api', {
     restore: () => ipcRenderer.invoke('lic:restore'),
     auction: (action, extra) => ipcRenderer.invoke('lic:auction', action, extra),
     drops: (action, extra) => ipcRenderer.invoke('lic:drops', action, extra),
+    library: (action, extra) => ipcRenderer.invoke('lic:library', action, extra),
     syncStatus: (chars) => ipcRenderer.invoke('lic:syncStatus', chars),
     syncCatalog: (action, extra) => ipcRenderer.invoke('lic:syncCatalog', action, extra),
     autoHuntLog: (events) => ipcRenderer.invoke('lic:autoHuntLog', events),

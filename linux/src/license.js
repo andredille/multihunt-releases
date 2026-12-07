@@ -299,6 +299,16 @@ async function drops(action, extra) {
   } catch { return { error: 'sem conexão' }; }
 }
 
+/** Consultas de leitura à biblioteca de itens, leilão e caçadas do site. */
+async function library(action, extra) {
+  if (!auth) return { error: 'sem conta', status: 401 };
+  if (!['hunts', 'hunt', 'search', 'item'].includes(action)) return { error: 'ação inválida', status: 400 };
+  try {
+    const { status, data } = await call('/api/app/library', { license: auth.license, action, ...(extra || {}) }, 20000);
+    return status === 200 ? data : { error: data.error || 'falha', status };
+  } catch { return { error: 'sem conexão' }; }
+}
+
 // Leituras do jogo para o painel do site. A licença permanece no processo principal.
 async function syncStatus(chars) {
   if (state.status !== 'in' || !auth?.license) return { status: 401, data: {} };
@@ -337,7 +347,7 @@ async function start() {
 }
 
 module.exports = {
-  start, login, signup, logout, premium, refresh, huntSamples, huntStats, backup, restore, errorReport, telegram, auction, drops, referrals, syncStatus, syncCatalog, autoHuntLog,
+  start, login, signup, logout, premium, refresh, huntSamples, huntStats, backup, restore, errorReport, telegram, auction, drops, library, referrals, syncStatus, syncCatalog, autoHuntLog,
   state: publicState,
   onChange: (fn) => { listeners.push(fn); },
   site: API
