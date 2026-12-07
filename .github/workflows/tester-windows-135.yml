@@ -1,7 +1,7 @@
 name: Publicar pacote Windows para testadores
 on:
   push:
-    branches: [codex/tester-windows-135]
+    branches: [tester-windows]
 permissions:
   contents: write
 jobs:
@@ -14,15 +14,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          BUNDLE=files/MultiHunt-1.2.35.2.bundle.json
-          echo '9c528bdac0a1ed86b81b09615fea95a38d1b9b927df8710bf482854fdb977133  files/MultiHunt-1.2.35.2.bundle.json' | sha256sum -c -
-          node -e "const b=require('./$BUNDLE'); if(b.version!=='1.2.35.2'||b.minShell!=='1.1.0') process.exit(1)"
-          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/windows-tester-v1.2.35.2"
-          jq -n --arg url "$BASE/MultiHunt-1.2.35.2.bundle.json" \
-            '{channel:"tester",platform:"windows",version:"1.2.35.2",minShell:"1.1.0",bundleUrl:$url,bundleSha256:"9c528bdac0a1ed86b81b09615fea95a38d1b9b927df8710bf482854fdb977133"}' \
+          VER=$(tr -d '[:space:]' < VERSION)
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          BUNDLE="files/MultiHunt-$VER.bundle.json"
+          test -f "$BUNDLE"
+          SHA=$(sha256sum "$BUNDLE" | cut -d' ' -f1)
+          node -e "const b=require('./$BUNDLE'); if(b.version!=='$VER'||b.minShell!=='1.1.0'||!b.files['library.js']) process.exit(1)"
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/windows-tester-v$VER"
+          jq -n --arg url "$BASE/MultiHunt-$VER.bundle.json" --arg version "$VER" --arg sha "$SHA" \
+            '{channel:"tester",platform:"windows",version:$version,minShell:"1.1.0",bundleUrl:$url,bundleSha256:$sha}' \
             > files/manifest-tester.json
-          gh release create windows-tester-v1.2.35.2 "$BUNDLE" files/manifest-tester.json \
+          gh release create "windows-tester-v$VER" "$BUNDLE" files/manifest-tester.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title 'MultiHunt Windows tester 1.2.35.2' \
-            --notes 'Adiciona diagnóstico estruturado do Auto Hunt por personagem, caçada e despacho; ativa os novos campos quando o servidor anunciar suporte.' \
+            --title "MultiHunt Windows tester $VER" \
+            --notes-file NOTES.md \
             --prerelease --latest=false
