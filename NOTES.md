@@ -1,1 +1,1 @@
-MultiHunt 1.2.36: recupera a página do jogo se ela exibir código, mostra o tutorial uma vez por dispositivo e prepara o diagnóstico estruturado do Auto Hunt. Os novos dados só são enviados quando o servidor anunciar suporte.
+MultiHunt Linux tester 1.2.36.1: o Auto Hunt identifica a arma equipada, escolhe a recompensa diária correspondente e confirma a coleta. Mantém os ajustes de estabilidade da versão 1.2.36.

@@ -35,26 +35,57 @@ test('tela de personagens fornece lista quando API indisponível', async () => {
   assert.deepEqual(out.characters.map(x=>x.name),['Knight','Druid']);
 });
 
-test('recompensa diária seleciona opção recomendada e confirma sem escolher outra', () => {
-  let selected=0, claimed=0;
-  const recommended={ textContent:'Recomendado', getAttribute:()=>null, click:()=>selected++ };
-  const claim={ textContent:'Coletar recompensa', getAttribute:()=>null, click:()=>claimed++ };
-  const dialog={ textContent:'Recompensa diária Recomendado', getAttribute:()=>null,
-    querySelectorAll:()=>[recommended,claim] };
-  const root={ document:{ querySelectorAll:()=>[dialog] } };
+test('recompensa diária escolhe a arma equipada, mesmo com duas opções da vocação, e confirma', () => {
+  let rod=0, wand=0, claimed=0;
+  const choice=(name,click)=>({ textContent:`training ${name} sua vocação`, getAttribute:()=>null,
+    matches:()=>false, querySelector:()=>null, click });
+  const rodChoice=choice('rod',()=>rod++), wandChoice=choice('wand',()=>wand++);
+  const claim={ textContent:'Pegar a recompensa', disabled:false, getAttribute:()=>null, click:()=>claimed++ };
+  const dialog={ textContent:'Recompensa diária training rod training wand', getAttribute:()=>null,
+    querySelectorAll:()=>[rodChoice,wandChoice,claim] };
+  const root={ __huntera:{state:{inventory:()=>({equipment:{weapon:{kind:'rod',name:'tempest rod'}}})}},
+    document:{querySelectorAll:()=>[dialog]} };
   assert.equal(command({type:'daily-reward'},root).sent,'recommended');
   assert.equal(command({type:'daily-reward'},root).sent,'claim');
   assert.equal(command({type:'daily-reward'},root).sent,undefined);
-  assert.equal(selected,1); assert.equal(claimed,1);
+  assert.equal(rod,1); assert.equal(wand,0); assert.equal(claimed,1);
 });
 
-test('recompensa diária ambígua não clica em itens', () => {
+test('recompensa diária com arma desconhecida não escolhe outra recompensa', () => {
   let clicks=0;
-  const item={textContent:'Recomendado',getAttribute:()=>null,click:()=>clicks++};
-  const dialog={textContent:'Recompensa diária',getAttribute:()=>null,querySelectorAll:()=>[item,item]};
+  const item={textContent:'training rod sua vocação',getAttribute:()=>null,click:()=>clicks++};
+  const dialog={textContent:'Recompensa diária',getAttribute:()=>null,querySelectorAll:()=>[item]};
   const root={document:{querySelectorAll:()=>[dialog]}};
   const out=command({type:'daily-reward'},root);
   assert.equal(out.present,true); assert.equal(out.sent,undefined); assert.equal(clicks,0);
+});
+
+test('recompensa diária encontra modal sem role e seleciona input dentro do cartão', () => {
+  let selected=0, claimed=0;
+  const radio={textContent:'',checked:false,getAttribute:()=>null,matches:()=>true,click(){selected++;this.checked=true}};
+  const card={textContent:'training sword sua vocação',parentElement:null,querySelector:()=>radio};
+  radio.parentElement=card;
+  const claim={textContent:'Pegar a recompensa',disabled:false,click:()=>claimed++};
+  const modal={textContent:'Recompensa diária training sword sua vocação',querySelectorAll:selector=>selector==='button'?[claim]:selector==='.daily-reward-card'?[]:[radio,claim],getAttribute:()=>null};
+  const heading={textContent:'Recompensa diária',parentElement:modal,getAttribute:()=>null};
+  const root={__huntera:{state:{inventory:()=>({equipment:{weapon:{kind:'sword'}}})}},
+    document:{querySelectorAll:selector=>selector.includes('h1')?[heading]:[]}};
+  assert.equal(command({type:'daily-reward'},root).sent,'recommended');
+  assert.equal(command({type:'daily-reward'},root).sent,'claim');
+  assert.equal(selected,1);assert.equal(claimed,1);
+});
+
+test('recompensa já selecionada no jogo é confirmada sem novo clique no cartão', () => {
+  let choices=0, claims=0;
+  const card={textContent:'training axe sua vocação',getAttribute:name=>name==='aria-pressed'?'true':null,
+    click:()=>choices++};
+  const claim={textContent:'Pegar a recompensa',disabled:false,click:()=>claims++};
+  const dialog={textContent:'Recompensa diária training axe',getAttribute:()=>null,
+    querySelectorAll:selector=>selector==='.daily-reward-card'?[card]:[card,claim]};
+  const root={__huntera:{state:{inventory:()=>({equipment:{weapon:{kind:'axe'}}})}},
+    document:{querySelectorAll:()=>[dialog]}};
+  assert.equal(command({type:'daily-reward'},root).sent,'claim');
+  assert.equal(choices,0);assert.equal(claims,1);
 });
 
 test('troca só escolhe e inicia o personagem de nome exato', () => {

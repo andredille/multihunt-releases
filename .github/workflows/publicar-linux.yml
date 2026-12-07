@@ -1,7 +1,7 @@
-name: Publicar Linux
+name: Publicar Linux tester
 on:
   push:
-    branches: [upload-linux]
+    branches: [tester-linux]
 permissions:
   contents: write
 jobs:
@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: upload-linux
+          ref: tester-linux
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -20,9 +20,10 @@ jobs:
         run: |
           set -euo pipefail
           VER=$(tr -d '[:space:]' < VERSION)
-          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
           cd linux
           npm ci
+          npm run test:autohunt
           npm run bundle
           npm run dist:linux
           test -f "dist/MultiHunt-$VER.bundle.json"
@@ -39,7 +40,7 @@ jobs:
           set -euo pipefail
           VER=$(tr -d '[:space:]' < VERSION)
           SHELL_VER=$(tr -d '[:space:]' < SHELL_VERSION)
-          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/linux-v$VER"
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/linux-tester-v$VER"
           BUNDLE="files/MultiHunt-$VER.bundle.json"
           ZIP="files/MultiHunt-Linux-x64.zip"
           jq -n --arg v "$VER" --arg sv "$SHELL_VER" --rawfile notes NOTES.md \
@@ -47,7 +48,7 @@ jobs:
             --arg bs "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" \
             --arg zu "$BASE/MultiHunt-Linux-x64.zip" \
             --arg zs "$(sha256sum "$ZIP" | cut -d' ' -f1)" \
-            '{channel:"production",platform:"linux",version:$v,shellVersion:$sv,minShell:"1.1.0",notes:$notes,bundleUrl:$bu,bundleSha256:$bs,zipUrl:$zu,zipSha256:$zs}' \
+            '{channel:"tester",platform:"linux",version:$v,shellVersion:$sv,minShell:"1.1.0",notes:$notes,bundleUrl:$bu,bundleSha256:$bs,zipUrl:$zu,zipSha256:$zs}' \
             > files/manifest.json
           (cd files && sha256sum * > SHA256SUMS.txt)
       - name: Criar release
@@ -56,18 +57,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test -f PRODUCTION_APPROVED || { echo "Falta PRODUCTION_APPROVED: publique primeiro no canal tester."; exit 1; }
           VER=$(tr -d '[:space:]' < VERSION)
-          gh release create "linux-v$VER" files/* --repo "$GITHUB_REPOSITORY" --target main \
-            --title "MultiHunt Linux $VER" --notes-file NOTES.md --latest=false
+          gh release create "linux-tester-v$VER" files/* --repo "$GITHUB_REPOSITORY" --target main \
+            --title "MultiHunt Linux tester $VER" --notes-file NOTES.md --latest=false --prerelease
       - name: Guardar artefatos de teste
         if: ${{ hashFiles('DRY_RUN') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: multihunt-linux-preflight
           path: files/
-      - name: Limpar ramo de envio
-        if: success()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/upload-linux" || true
