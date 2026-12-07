@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://item-images-oracle.ots.me">
   <title>MultiHunt</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -67,6 +67,7 @@
       <span class="sep"></span>
       <button id="btnToolHunt" class="tool-btn" title="Fraquezas, set de caçada e grupo">⚔<span class="lbl"> Caçada</span></button>
       <button id="btnToolAuction" class="tool-btn" title="Monitor de preços do leilão">💰<span class="lbl"> Leilão</span></button>
+      <button id="btnToolLibrary" class="tool-btn" title="Biblioteca de itens, preços e caçadas">📚<span class="lbl"> Biblioteca</span></button>
       <button id="btnToolChars" class="tool-btn" title="Resumo de cada conta: stamina, ganhos, equipamento, bestiary e bosses">👤<span class="lbl"> Contas</span></button>
       <button id="btnToolAlerts" class="tool-btn" title="Central de alertas (Ctrl+Shift+A)">🔔</button>
       <span class="sep"></span>
@@ -193,6 +194,7 @@
   <script src="autohunt-command.js"></script>
   <script src="autohunt-telemetry.js"></script>
   <script src="autohunt-controller-v2.js"></script>
+  <script src="library.js"></script>
   <script src="tools.js"></script>
   <script src="status-catalog-sync.js"></script>
   <script src="chars.js"></script>
