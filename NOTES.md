@@ -1,1 +1,1 @@
-MultiHunt Android tester 1.2.35.2: diagnóstico estruturado do Auto Hunt com eventos de caçada, despacho e amostras por personagem. Ativa o envio detalhado quando o servidor anunciar suporte.
+MultiHunt Android tester 1.2.36.1: o Auto Hunt identifica a arma equipada, escolhe a recompensa diária correspondente e confirma a coleta. Mantém os ajustes de estabilidade da versão 1.2.36.

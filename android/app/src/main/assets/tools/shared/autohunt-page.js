@@ -8,28 +8,65 @@ function autoHuntPage(command, root = globalThis) {
     const containers = [...(root.document?.querySelectorAll('[role="dialog"], dialog, .modal, [data-state="open"]') || [])];
     if (/reward|recompensa/i.test(root.location?.pathname || ''))
       containers.push(...(root.document?.querySelectorAll('main, [role="main"]') || []));
-    const dialogs = containers
+    const candidates = containers
       .filter(el => visible(el) && /(?:daily\s+reward|recompensa\s+di[aá]ria)/i.test(el.textContent || ''));
+    const dialogs = candidates.filter(el => !candidates.some(other => other !== el && el.contains?.(other)));
+    if (!dialogs.length) {
+      const headings = [...(root.document?.querySelectorAll('h1, h2, h3, [role="heading"]') || [])]
+        .filter(el => visible(el) && /^(?:daily\s+reward|recompensa\s+di[aá]ria)$/i.test((el.textContent || '').trim()));
+      for (const heading of headings) {
+        let parent = heading.parentElement;
+        for (let depth = 0; parent && depth < 6; depth++, parent = parent.parentElement) {
+          if (/training\s+(?:rod|wand|sword|axe|club|bow|shield)/i.test(parent.textContent || '') &&
+              [...(parent.querySelectorAll?.('button') || [])].some(el => /pegar\s+(?:a\s+)?recompensa/i.test(el.textContent || ''))) {
+            dialogs.push(parent); break;
+          }
+        }
+      }
+    }
     if (dialogs.length !== 1) return { ok: true, present: dialogs.length > 1 || /reward|recompensa/i.test(root.location?.pathname || ''),
       reason: dialogs.length > 1 ? 'Mais de uma janela de recompensa visível' : 'Tela de recompensa diária ainda não identificada' };
-    const dialog = dialogs[0], controls = [...dialog.querySelectorAll('button, [role="button"], label, input[type="radio"]')].filter(visible);
-    const recommended = controls.filter(el => /recomendad[oa]|recommended/i.test(el.textContent || el.getAttribute?.('aria-label') || ''));
-    const claim = controls.filter(el => !el.disabled && /^(?:coletar|receber|resgatar|claim|collect|receive)(?:\s+(?:recompensa|reward))?$/i.test((el.textContent || '').trim()));
-    const selected = recommended.length === 1 && (recommended[0].getAttribute?.('aria-checked') === 'true' ||
-      recommended[0].getAttribute?.('aria-selected') === 'true' || recommended[0].checked === true ||
-      (root.__mhRewardChoice?.label === (recommended[0].textContent || '').trim() &&
+    const dialog = dialogs[0], controls = [...dialog.querySelectorAll('button, [role="button"], label, input[type="radio"], [role="radio"]')];
+    let inventory = null;
+    try { inventory = root.__huntera?.state?.inventory?.(); } catch {}
+    const weapon = inventory?.equipment?.weapon;
+    const weaponText = `${weapon?.kind || ''} ${weapon?.weaponType || ''} ${weapon?.name || ''}`.toLowerCase();
+    const weaponTypes = [
+      ['rod', /\brod\b/], ['wand', /\bwand\b/], ['sword', /\bsword\b|\bblade\b|\bsabre\b/],
+      ['axe', /\baxe\b|\bhatchet\b/], ['club', /\bclub\b|\bmace\b|\bhammer\b/],
+      ['bow', /\bbow\b|\bcrossbow\b|\bdistance\b/]
+    ].filter(([, pattern]) => pattern.test(weaponText));
+    const weaponType = weaponTypes.length === 1 ? weaponTypes[0][0] : null;
+    const rewardName = weaponType ? `training ${weaponType}` : null;
+    const gameCards = [...dialog.querySelectorAll('.daily-reward-card')].filter(visible);
+    const choiceRows = gameCards.length ? gameCards : [...new Set(controls.map(el => {
+      let row = el;
+      for (let depth = 0; row && depth < 5 && row !== dialog; depth++, row = row.parentElement) {
+        const names = [...(row.textContent || '').matchAll(/training\s+(rod|wand|sword|axe|club|bow|shield)/gi)];
+        if (names.length === 1) return row;
+      }
+      return null;
+    }).filter(el => el && visible(el)))];
+    const options = rewardName ? choiceRows.filter(el => new RegExp(`\\b${rewardName}\\b`, 'i').test(el.textContent || el.getAttribute?.('aria-label') || '')) : [];
+    const claim = controls.filter(el => visible(el) && !el.disabled && /^(?:pegar\s+(?:a\s+)?recompensa|coletar|receber|resgatar|claim|collect|receive)(?:\s+(?:a\s+)?(?:recompensa|reward))?$/i.test((el.textContent || '').trim()));
+    const choice = options.length === 1 ? options[0] : null;
+    const radio = choice?.matches?.('input[type="radio"], [role="radio"]') ? choice : choice?.querySelector?.('input[type="radio"], [role="radio"]');
+    const selected = choice && (radio?.checked === true || radio?.getAttribute?.('aria-checked') === 'true' ||
+      choice.getAttribute?.('aria-pressed') === 'true' || choice.getAttribute?.('aria-selected') === 'true' ||
+      (root.__mhRewardChoice?.dialog === dialog && root.__mhRewardChoice?.name === rewardName &&
         Date.now()-root.__mhRewardChoice.at < 30000));
-    if (recommended.length === 1 && !selected) {
-      recommended[0].click(); root.__mhRewardChoice={label:(recommended[0].textContent||'').trim(),at:Date.now()};
-      return { ok: true, present: true, sent: 'recommended' };
+    if (choice && !selected) {
+      (radio || choice).click(); root.__mhRewardChoice={dialog,name:rewardName,at:Date.now()};
+      return { ok: true, present: true, sent: 'recommended', item: rewardName };
     }
     if (claim.length === 1 && selected) {
       if (root.__mhRewardClaim?.dialog === dialog && Date.now()-root.__mhRewardClaim.at < 30000)
         return { ok: true, present: true, reason: 'Aguardando confirmação da recompensa diária' };
       root.__mhRewardClaim={dialog,at:Date.now()};
-      claim[0].click(); return { ok: true, present: true, sent: 'claim' };
+      claim[0].click(); return { ok: true, present: true, sent: 'claim', item: rewardName };
     }
-    return { ok: true, present: true, reason: 'Escolha da recompensa diária precisa de confirmação na tela' };
+    return { ok: true, present: true, reason: !weaponType ? 'Arma equipada não identificada para a recompensa diária' :
+      options.length !== 1 ? `${rewardName}: opção não identificada de forma única` : 'Escolha da recompensa diária precisa de confirmação na tela' };
   }
   if (command?.type === 'roster') {
     const fallback = reason => {
