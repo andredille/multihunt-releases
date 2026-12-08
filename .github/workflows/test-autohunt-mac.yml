@@ -1,7 +1,7 @@
 name: Testar Auto Hunt Mac sem publicar
 on:
   push:
-    branches: [codex/beta-autohunt-resilience]
+    branches: [codex/beta-autohunt-resilience, codex/mac-buttons-diagnostic]
 permissions:
   contents: read
 jobs:
@@ -26,3 +26,10 @@ jobs:
           npm run dist:mac
           test -f dist/MultiHunt-Mac-x64.zip
           test -f dist/MultiHunt-Mac-arm64.zip
+      - name: Testar cliques da interface com pacote distribuído
+        env:
+          MULTIHUNT_SMOKE_BUNDLE: dist/MultiHunt-1.2.37.bundle.json
+        run: |
+          cd mac
+          ./node_modules/.bin/electron test/ui-smoke.cjs
+          MULTIHUNT_SMOKE_SAVED=1 MULTIHUNT_SMOKE_TOUR=1 ./node_modules/.bin/electron test/ui-smoke.cjs
