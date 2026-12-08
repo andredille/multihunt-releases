@@ -1,1 +1,1 @@
-MultiHunt tester 1.2.36.3: biblioteca interna de itens, preços e caçadas. Plano gratuito: busca de itens e prévia de caçadas. Prata e Gold: ranking completo e histórico de preços. Requer a rota /api/app/library do site (PR #39).
+MultiHunt tester 1.2.36.4: reduz o desenho dos jogos quando o Android está em segundo plano, mantendo conexões e lives ativas. Restaura a taxa escolhida ao voltar ao aplicativo. Inclui a biblioteca interna de itens, preços e caçadas da versão tester anterior.

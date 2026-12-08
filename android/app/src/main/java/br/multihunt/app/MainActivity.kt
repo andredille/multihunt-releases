@@ -69,6 +69,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
     private var lastPlan: Plan? = null
     private var tools: ToolsPanel? = null
     private var autoHuntActive = false
+    private var gameRenderingForeground = true
     private lateinit var toolsHost: FrameLayout
     private lateinit var btnTools: Button
     private val heads = HashMap<String, String>()
@@ -377,6 +378,8 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
 
     override fun onStart() {
         super.onStart()
+        gameRenderingForeground = true
+        panes.keys.forEach { applyZoom(it) }
         if (started) handler.postDelayed({ checkBattery() }, 2500)
         Updater.foreground = this
         Updater.onForeground(this)
@@ -384,6 +387,8 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
     }
 
     override fun onStop() {
+        gameRenderingForeground = false
+        panes.keys.forEach { applyZoom(it) }
         if (Updater.foreground === this) Updater.foreground = null
         tools?.background(true)
         flushCookies()
@@ -1028,9 +1033,10 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
 
     /** Quadros por segundo do jogo: o escolhido sozinho na tela; 2/3 disso na grade. */
     private fun fpsFor(id: String): Int = when {
-        zoomFor(id) < 100 -> (state.fps * 2 / 3).coerceAtLeast(10)
         !state.gridMode && id != state.activeId -> 1 // escondida atrás da conta em foco: continua caçando, quase sem desenhar
         state.gridMode && gridAccounts().none { it.id == id } -> 1
+        !gameRenderingForeground -> 5 // mantém jogo e live ativos, mas reduz o desenho fora da tela
+        zoomFor(id) < 100 -> (state.fps * 2 / 3).coerceAtLeast(10)
         else -> state.fps
     }
 
