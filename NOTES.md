@@ -1,1 +1,1 @@
-MultiHunt tester 1.2.36.3: biblioteca interna de itens, preços e caçadas. Plano gratuito: busca de itens e prévia de caçadas. Prata e Gold: ranking completo e histórico de preços. Requer a rota /api/app/library do site (PR #39).
+MultiHunt tester 1.2.36.9: o Auto Hunt forma a party em sequência, confirma seguir líder em cada conta e o rateio antes da caçada. Espera 0,6 s após selecionar uma conta e pelo menos 0,25 s entre comandos. A tela Novidades explica as mudanças e pode ser reaberta pelo botão ✨. Inclui a biblioteca interna de itens, preços e caçadas.
