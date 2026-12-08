@@ -1,1 +1,1 @@
-MultiHunt tester 1.2.36.4: reduz o desenho dos jogos quando o Android está em segundo plano, mantendo conexões e lives ativas. Restaura a taxa escolhida ao voltar ao aplicativo. Inclui a biblioteca interna de itens, preços e caçadas da versão tester anterior.
+MultiHunt tester 1.2.36.5: corrige a seleção da recompensa diária em cartões sem botão de rádio. Sorcerer escolhe wand, Druid rod e Paladin bow; Knight usa o tipo da arma equipada. Mantém a redução de desenho em segundo plano e a biblioteca interna das versões tester anteriores.
