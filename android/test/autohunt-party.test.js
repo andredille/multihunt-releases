@@ -92,6 +92,30 @@ test('não avança para o próximo convite enquanto seguir líder não for confi
   assert.deepEqual(actions, ['party-follow-leader', 'party-invite']);
 });
 
+test('aguarda 0,6 s após trocar conta e 0,25 s após enviar comando', async () => {
+  let time = 1_000_000, active = 'one';
+  const r = { leaderId: 'leader', followers: ['one'], following: new Set(),
+    inviteAt: new Map(), inviteTries: new Map() };
+  const statuses = [{ character: 'Leader', playerId: 1, party: null },
+    { character: 'One', playerId: 2, party: null, partyInvite: null }];
+  const actions = [];
+  const coordinator = createParty({ now: () => time, activeId: () => active,
+    focus: id => { active = id; }, say() {}, stop() {},
+    game: async (_id, command) => { actions.push(command.type); return { ok: true }; } });
+  await coordinator.prepare(r, statuses);
+  assert.deepEqual(actions, []);
+  time = 1_000_600;
+  await coordinator.prepare(r, statuses);
+  assert.deepEqual(actions, ['party-invite']);
+  statuses[1].partyInvite = { fromName: 'Leader' };
+  time = 1_000_700;
+  await coordinator.prepare(r, statuses);
+  assert.deepEqual(actions, ['party-invite']);
+  time = 1_001_200;
+  await coordinator.prepare(r, statuses);
+  assert.deepEqual(actions, ['party-invite', 'party-accept']);
+});
+
 test('comandos de convite e rateio conferem o líder e a proposta do jogo', () => {
   const sent = [], members = [{ id: 1, name: 'Leader' }, { id: 2, name: 'One' }];
   const state = {

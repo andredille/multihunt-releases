@@ -13,7 +13,13 @@
       return now() - r.partyFocusAt >= 600;
     }
     function fail(r, reason) { stop(r, `Pausado: ${reason}`); return false; }
+    async function send(r, id, command) {
+      const result = await game(id, command);
+      r.partyNextAt = now() + 250;
+      return result;
+    }
     async function prepare(r, statuses) {
+      if (now() < (r.partyNextAt || 0)) return false;
       const leader = statuses[0], followers = statuses.slice(1);
       if (!r.followers.length) {
         if (leader.party?.members?.length > 1) return fail(r, 'conta em outra party');
@@ -42,7 +48,7 @@
           }
           if (r.following.has(id)) continue;
           if (!ready(r, id)) { say(r, `Abrindo ${f.character} para seguir o líder`); return false; }
-          const out = await game(id, { type: 'party-follow-leader', leaderId: leader.playerId,
+          const out = await send(r, id, { type: 'party-follow-leader', leaderId: leader.playerId,
             leaderName: leader.character });
           if (!out.ok) { say(r, `${f.character}: ${out.reason || 'não conseguiu seguir o líder'}; tentando novamente`); return false; }
           (r.followSentAt ||= new Map()).set(id, now());
@@ -56,7 +62,7 @@
           if (norm(f.partyInvite.fromName) !== norm(leader.character))
             return fail(r, `${f.character} recebeu convite de outra pessoa`);
           if (!ready(r, id)) { say(r, `Abrindo ${f.character} para aceitar a party`); return false; }
-          const out = await game(id, { type: 'party-accept', leaderName: leader.character });
+          const out = await send(r, id, { type: 'party-accept', leaderName: leader.character });
           if (!out.ok) { say(r, `${f.character}: ${out.reason || 'aceite não confirmado'}; tentando novamente`); return false; }
           say(r, `${f.character} aceitando a party`);
           return false;
@@ -72,13 +78,13 @@
         if (leader.partyConfirm) {
           if (norm(leader.partyConfirm.targetName) !== norm(f.character))
             return fail(r, 'confirmação de convite para outro personagem');
-          const out = await game(r.leaderId, { type: 'party-invite-confirm', name: f.character });
+          const out = await send(r, r.leaderId, { type: 'party-invite-confirm', name: f.character });
           if (!out.ok) { say(r, `${f.character}: ${out.reason || 'confirmação pendente'}; tentando novamente`); return false; }
           focus(id); r.partyFocusId = id; r.partyFocusAt = now();
           say(r, `Convite para ${f.character} confirmado; aguardando aceite`);
           return false;
         }
-        const out = await game(r.leaderId, { type: 'party-invite', name: f.character });
+        const out = await send(r, r.leaderId, { type: 'party-invite', name: f.character });
         if (!out.ok) { say(r, `${f.character}: ${out.reason || 'convite não enviado'}; tentando novamente`); return false; }
         r.inviteAt.set(id, now());
         r.inviteTries.set(id, (r.inviteTries.get(id) || 0) + 1);
@@ -103,7 +109,7 @@
         const f = followers[i], id = r.followers[i], offer = f.partyCostsOffer;
         if (!offer || offer.kind !== 'on' || norm(offer.fromName) !== norm(leader.character)) continue;
         if (!ready(r, id)) { say(r, `Abrindo ${f.character} para aceitar o rateio`); return false; }
-        const out = await game(id, { type: 'party-costs-accept', leaderName: leader.character });
+        const out = await send(r, id, { type: 'party-costs-accept', leaderName: leader.character });
         if (!out.ok) { say(r, `${f.character}: ${out.reason || 'rateio pendente'}; tentando novamente`); return false; }
         say(r, `${f.character} aceitando o rateio`);
         return false;
@@ -115,7 +121,7 @@
         say(r, 'Aguardando a proposta de rateio aparecer na party'); return false;
       }
       if (!ready(r, r.leaderId)) { say(r, 'Voltando ao líder para iniciar o rateio'); return false; }
-      const out = await game(r.leaderId, { type: 'party-costs-offer' });
+      const out = await send(r, r.leaderId, { type: 'party-costs-offer' });
       if (!out.ok) { say(r, `Rateio: ${out.reason || 'proposta não enviada'}; tentando novamente`); return false; }
       r.rateioRequestedAt = now();
       say(r, 'Rateio solicitado; aguardando aceite dos seguidores');
