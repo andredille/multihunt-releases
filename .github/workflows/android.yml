@@ -29,8 +29,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Validar diagnóstico e recompensa diária
-        run: node --test android/test/autohunt-telemetry.test.js android/test/library.test.js android/test/daily-reward.test.js
+      - name: Validar diagnóstico, recompensa diária e party
+        run: node --test android/test/autohunt-telemetry.test.js android/test/library.test.js android/test/daily-reward.test.js android/test/autohunt-party.test.js
       - name: Modo
         run: if [ -f DRY_RUN ]; then echo "DRY=1" >> "$GITHUB_ENV"; else echo "DRY=0" >> "$GITHUB_ENV"; fi
       - name: Chave de assinatura
