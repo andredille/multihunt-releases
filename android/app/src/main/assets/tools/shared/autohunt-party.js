@@ -32,13 +32,22 @@
           if (!group?.members?.some(m => norm(m.name) === norm(f.character))) {
             say(r, `Aguardando o líder confirmar ${f.character} na party`); return false;
           }
+          const own = f.party.members?.find(m => m.id === f.playerId);
+          if (own?.followsLeader === true) r.following.add(id);
+          else if (own?.followsLeader === false) {
+            r.following.delete(id);
+            if (now() - (r.followSentAt?.get(id) || 0) < 5000) {
+              say(r, `Aguardando ${f.character} confirmar seguir líder`); return false;
+            }
+          }
           if (r.following.has(id)) continue;
           if (!ready(r, id)) { say(r, `Abrindo ${f.character} para seguir o líder`); return false; }
           const out = await game(id, { type: 'party-follow-leader', leaderId: leader.playerId,
             leaderName: leader.character });
           if (!out.ok) { say(r, `${f.character}: ${out.reason || 'não conseguiu seguir o líder'}; tentando novamente`); return false; }
-          r.following.add(id);
-          say(r, `${f.character} seguindo o líder`);
+          (r.followSentAt ||= new Map()).set(id, now());
+          if (own?.followsLeader == null) r.following.add(id);
+          say(r, `${f.character}: seguir líder solicitado`);
           return false;
         }
 
@@ -98,6 +107,9 @@
         if (!out.ok) { say(r, `${f.character}: ${out.reason || 'rateio pendente'}; tentando novamente`); return false; }
         say(r, `${f.character} aceitando o rateio`);
         return false;
+      }
+      if (leader.party?.costsOfferPending) {
+        say(r, 'Aguardando os seguidores confirmarem o rateio'); return false;
       }
       if (now() - (r.rateioRequestedAt || 0) < 20000) {
         say(r, 'Aguardando a proposta de rateio aparecer na party'); return false;

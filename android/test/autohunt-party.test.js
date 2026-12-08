@@ -7,7 +7,7 @@ const page = require('../app/src/main/assets/tools/shared/autohunt-page.js');
 test('forma party com quatro contas, seguindo a ordem e aceitando o rateio antes da hunt', async () => {
   let time = 1_000_000, active = 'leader';
   const names = ['Leader', 'One', 'Two', 'Three'];
-  const members = [{ id: 1, name: 'Leader' }];
+  const members = [{ id: 1, name: 'Leader', followsLeader: false }];
   const acceptedCosts = new Set(), actions = [], stopped = [];
   const party = () => ({ leaderId: 1, members: members.slice(),
     sharedCosts: acceptedCosts.size === 3 });
@@ -26,8 +26,10 @@ test('forma party com quatro contas, seguindo a ordem e aceitando o rateio antes
         statuses[names.indexOf(command.name)].partyInvite = { fromName: 'Leader' };
       } else if (command.type === 'party-accept') {
         statuses[index].partyInvite = null;
-        members.push({ id: index + 1, name: names[index] });
+        members.push({ id: index + 1, name: names[index], followsLeader: false });
         statuses[index].party = party();
+      } else if (command.type === 'party-follow-leader') {
+        members.find(member => member.id === index + 1).followsLeader = true;
       } else if (command.type === 'party-costs-offer') {
         for (const follower of statuses.slice(1))
           follower.partyCostsOffer = { kind: 'on', fromName: 'Leader' };
@@ -71,11 +73,31 @@ test('convite sem resposta é repetido sem desligar o Auto Hunt', async () => {
   assert.deepEqual(stopped, []);
 });
 
+test('não avança para o próximo convite enquanto seguir líder não for confirmado', async () => {
+  let time = 1_000_000, active = 'leader';
+  const members = [{ id: 1, name: 'Leader' }, { id: 2, name: 'One', followsLeader: false }];
+  const statuses = [{ character: 'Leader', playerId: 1,
+    party: { leaderId: 1, members } }, { character: 'One', playerId: 2,
+    party: { leaderId: 1, members } }, { character: 'Two', playerId: 3, party: null }];
+  const r = { leaderId: 'leader', followers: ['one', 'two'], following: new Set(),
+    inviteAt: new Map(), inviteTries: new Map() };
+  const actions = [];
+  const coordinator = createParty({ now: () => time, activeId: () => active,
+    focus: id => { active = id; }, say() {}, stop() {},
+    game: async (_id, command) => { actions.push(command.type); return { ok: true }; } });
+  for (let i = 0; i < 4; i++) { await coordinator.prepare(r, statuses); time += 1000; }
+  assert.deepEqual(actions, ['party-follow-leader']);
+  members[1].followsLeader = true;
+  for (let i = 0; i < 3; i++) { await coordinator.prepare(r, statuses); time += 1000; }
+  assert.deepEqual(actions, ['party-follow-leader', 'party-invite']);
+});
+
 test('comandos de convite e rateio conferem o líder e a proposta do jogo', () => {
   const sent = [], members = [{ id: 1, name: 'Leader' }, { id: 2, name: 'One' }];
   const state = {
     myPlayerId: () => 2, creature: () => ({ name: 'One' }), playerStats: () => ({}),
-    party: () => ({ leaderId: 1, members, sharedCosts: false }),
+    party: () => ({ leaderId: 1, members,
+      sharedCosts: { active: false, offerPending: false } }),
     partyCostsOffer: () => ({ kind: 'on', fromName: 'Leader' }),
     respondToPartyCosts: answer => sent.push(['accept-costs', answer])
   };
@@ -86,6 +108,12 @@ test('comandos de convite e rateio conferem o líder e a proposta do jogo', () =
   state.creature = () => ({ name: 'Leader' });
   state.offerPartyCosts = () => sent.push(['offer-costs']);
   assert.equal(page({ type: 'party-costs-offer' }, root).sent, true);
+  state.party = () => ({ leaderId: 1, members,
+    sharedCosts: { active: false, offerPending: true } });
+  assert.equal(page({ type: 'party-costs-offer' }, root).pending, true);
+  state.party = () => ({ leaderId: 1, members,
+    sharedCosts: { active: true, offerPending: false } });
+  assert.equal(page({ type: 'status' }, root).party.sharedCosts, true);
   state.partyInviteConfirm = () => ({ targetName: 'One' });
   state.resolvePartyInviteConfirm = answer => sent.push(['confirm-invite', answer]);
   assert.equal(page({ type: 'party-invite-confirm', name: 'Other' }, root).ok, false);
