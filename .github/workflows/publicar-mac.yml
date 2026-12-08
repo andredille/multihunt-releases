@@ -25,6 +25,7 @@ jobs:
           [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
           cd mac
           npm ci
+          node --test test/autohunt-party.test.js test/autohunt-telemetry.test.js
           npm run bundle
           npm run dist:mac
           test -f "dist/MultiHunt-$VER.bundle.json"

@@ -74,6 +74,7 @@
       <button id="btnMute" class="tool-btn" title="Silenciar esta conta (Ctrl+M)">🔊</button>
       <button id="btnFocusAudio" class="tool-btn" title="Som só da conta em foco (Ctrl+Shift+M)">🎧</button>
       <button id="btnLite" class="tool-btn" title="Modo leve: menos animações e leituras nas contas fora de foco (Ctrl+Shift+L)">🍃</button>
+      <button id="btnNews" class="tool-btn" title="Novidades da versão">✨</button>
       <button id="btnHelp" class="tool-btn" title="Atalhos, opções e tutorial (F1)">?</button>
     </div>
     <div id="views"></div>
@@ -132,6 +133,20 @@
         <button type="submit" class="primary" id="modalOk">OK</button>
       </div>
     </form>
+  </div>
+
+  <div id="newsPanel" class="modal" hidden>
+    <div class="modal-box" style="width:min(560px,90vw);max-height:85vh;overflow:auto" role="dialog" aria-labelledby="newsTitle" aria-modal="true">
+      <h3 id="newsTitle">Novidades</h3>
+      <p>O Auto Hunt agora forma a party uma conta por vez.</p>
+      <ul>
+        <li>O líder convida cada seguidor; o aplicativo abre essa conta, aceita o convite e confirma “seguir líder” antes de avançar.</li>
+        <li>Depois que todos entram, o líder propõe o rateio de custos. A caçada começa quando o jogo confirma o rateio nas contas.</li>
+        <li>Há espera mínima de 0,6 s após trocar de conta e 0,25 s após cada comando. Convites sem resposta são repetidos sem desligar o Auto Hunt.</li>
+      </ul>
+      <p>Esta tela pode ser aberta novamente pelo botão ✨.</p>
+      <div class="modal-actions"><button id="newsClose" type="button" class="primary">Entendi</button></div>
+    </div>
   </div>
 
   <div id="autoHuntPanel" class="modal" hidden>
@@ -193,6 +208,7 @@
   <script src="autohunt-page.js"></script>
   <script src="autohunt-command.js"></script>
   <script src="autohunt-telemetry.js"></script>
+  <script src="autohunt-party.js"></script>
   <script src="autohunt-controller-v2.js"></script>
   <script src="library.js"></script>
   <script src="tools.js"></script>
@@ -203,5 +219,6 @@
   <script src="drops.js"></script>
   <script src="telegram.js"></script>
   <script src="tour.js"></script>
+  <script src="news.js"></script>
 </body>
 </html>
