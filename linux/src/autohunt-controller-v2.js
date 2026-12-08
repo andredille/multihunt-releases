@@ -415,6 +415,7 @@
       bestCheckedStartAt:null, bestSelected:already, bestTargets:new Map(), bestCheckAt:0, bestLeaveAt:0,
       attackKey:null, attackDone:new Set(), attackPending:new Map(),
       statusTimeouts:new Set(), inventoryWarning:new Map(), dispatchRuns:new Map(), membership:new Map(),
+      trainingStopAt:new Map(), trainingStopSince:new Map(), trainingStopAlerted:new Set(),
       reconnectSince:0, reconnectAt:new Map(), reconnectNavigateAt:new Map(), message:'Preparando caçada…' };
     for (const id of ids) if (snap(id)) r.report.record(personKey(id,names.get(id)), snap(id));
     r.report.event(null, already ? 'Auto Hunt assumiu caçada em andamento' : 'Auto Hunt iniciado', 'start');
@@ -803,7 +804,27 @@
         r.report.recordInventory(personKey(id,r.names.get(id)),s.carried);
       }
       if (statuses.some(s=>s.training) && !snaps.some(s=>s.hunt)) {
-        say(r,'Treinando online; Auto Hunt permanece ligado'); return;
+        const minimum=r.engine.settings.minimum*60000;
+        if (snaps.some(s=>!Number.isFinite(s.staminaMs)||s.staminaMs<minimum)) {
+          r.trainingStopAt.clear(); r.trainingStopSince.clear(); r.trainingStopAlerted.clear();
+          say(r,'Treinando online; aguardando stamina para caçar'); return;
+        }
+        const id=r.ids.find((_,i)=>statuses[i].training), now=Date.now();
+        if (!r.trainingStopSince.has(id)) r.trainingStopSince.set(id,now);
+        if (!r.trainingStopAt.has(id) || now-r.trainingStopAt.get(id)>=10000) {
+          const out=await game(id,{type:'stop-training',character:r.names.get(id)});
+          r.trainingStopAt.set(id,now);
+          if (out.ok) {
+            r.trainingAt=0; r.trainingIds=null; r.trainingConfirmed=false;
+            if (out.sent) r.report.event(personKey(id,r.names.get(id)),`${r.names.get(id)}: saída do treino solicitada para retomar caçada`,'training');
+          }
+          say(r,`${r.names.get(id)}: ${out.ok?'encerrando treino para voltar à caçada':out.reason}`);
+        } else say(r,`${r.names.get(id)}: aguardando saída do treino`);
+        if (now-r.trainingStopSince.get(id)>=120000 && !r.trainingStopAlerted.has(id)) {
+          r.trainingStopAlerted.add(id);
+          if (typeof Chars!=='undefined') Chars.pushAlert(null,'autohunt',`Auto Hunt precisa encerrar o treino de ${r.names.get(id)} para retomar a caçada`,true);
+        }
+        return;
       }
       if (persistentRecovery && (r.reconnectSince || !r.started) && !r.switching) {
         const active=snaps.every(s=>s.hunt?.id===r.huntId && s.staminaDraining===true);

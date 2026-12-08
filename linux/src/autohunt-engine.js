@@ -6,7 +6,7 @@
       partySize: options.partySize || 1,
       huntId: options.huntId || null,
       tier: Number.isInteger(options.tier) ? options.tier : null,
-      minimum: 120, recovery: 720, delay: 10
+      minimum: 30, recovery: 30, delay: 10
     });
     let enabled = false, name = null, last = null, remaining = null, duration = null, lastActiveAt = null;
     let wasActive = false, resting = false, due = null, state = 'Desativado';
@@ -56,7 +56,7 @@
           lastActiveAt = now;
           if (!wasActive) reportBaseline = s.huntReport?.endedAt ?? null;
           wasActive = true; due = null; endCandidateAt = null; mismatchAt = null;
-          if (s.staminaMs <= settings.minimum * 60000) resting = true;
+          if (s.staminaMs < settings.minimum * 60000) resting = true;
           state = resting ? 'Caçando · limite de stamina atingido' : 'Caçando';
           return state;
         }
@@ -92,7 +92,7 @@
           if (reported && report.reason === 'stamina') resting = true;
           due = now + settings.delay * 1000;
         }
-        if (s.staminaMs <= settings.minimum * 60000) resting = true;
+        if (s.staminaMs < settings.minimum * 60000) resting = true;
         if (resting) {
           if (s.staminaMs < settings.recovery * 60000) { state = 'Descansando'; return state; }
           resting = false; due = last ? now + settings.delay * 1000 : null;
