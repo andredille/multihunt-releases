@@ -8,7 +8,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "test:autohunt": "node --test test/autohunt.test.js test/autohunt-page.test.js test/autohunt-report.test.js test/autohunt-planner.test.js test/autohunt-command.test.js test/autohunt-inventory.test.js test/autohunt-profile.test.js test/status-catalog-sync.test.js",
+    "test:autohunt": "node --test test/autohunt.test.js test/autohunt-page.test.js test/autohunt-report.test.js test/autohunt-planner.test.js test/autohunt-command.test.js test/autohunt-inventory.test.js test/autohunt-profile.test.js test/status-catalog-sync.test.js test/autohunt-party.test.js",
     "probe:hunt": "node test/hunt-dom-readonly.cjs",
     "dist": "electron-builder --win portable",
     "dist:zip": "electron-builder --win zip",

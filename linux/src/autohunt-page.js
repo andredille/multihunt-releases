@@ -27,16 +27,22 @@ function autoHuntPage(command, root = globalThis) {
     if (dialogs.length !== 1) return { ok: true, present: dialogs.length > 1 || /reward|recompensa/i.test(root.location?.pathname || ''),
       reason: dialogs.length > 1 ? 'Mais de uma janela de recompensa visível' : 'Tela de recompensa diária ainda não identificada' };
     const dialog = dialogs[0], controls = [...dialog.querySelectorAll('button, [role="button"], label, input[type="radio"], [role="radio"]')];
-    let inventory = null;
+    let inventory = null, stats = null;
     try { inventory = root.__huntera?.state?.inventory?.(); } catch {}
+    try { stats = root.__huntera?.state?.playerStats?.(); } catch {}
     const weapon = inventory?.equipment?.weapon;
-    const weaponText = `${weapon?.kind || ''} ${weapon?.weaponType || ''} ${weapon?.name || ''}`.toLowerCase();
+    const weaponText = `${weapon?.kind || ''} ${weapon?.weaponType || ''} ${weapon?.category || ''} ${weapon?.name || ''}`.toLowerCase();
     const weaponTypes = [
       ['rod', /\brod\b/], ['wand', /\bwand\b/], ['sword', /\bsword\b|\bblade\b|\bsabre\b/],
       ['axe', /\baxe\b|\bhatchet\b/], ['club', /\bclub\b|\bmace\b|\bhammer\b/],
       ['bow', /\bbow\b|\bcrossbow\b|\bdistance\b/]
     ].filter(([, pattern]) => pattern.test(weaponText));
-    const weaponType = weaponTypes.length === 1 ? weaponTypes[0][0] : null;
+    const equippedType = weaponTypes.length === 1 ? weaponTypes[0][0] : null;
+    const vocation = String(stats?.vocation || '').toLowerCase();
+    const vocationType = /sorcerer|feiticeir/.test(vocation) ? 'wand' :
+      /druid|druida/.test(vocation) ? 'rod' : /paladin|paladino/.test(vocation) ? 'bow' : null;
+    const knight = /knight|cavaleir/.test(vocation);
+    const weaponType = vocationType || (knight && !['axe', 'sword', 'club'].includes(equippedType) ? null : equippedType);
     const rewardName = weaponType ? `training ${weaponType}` : null;
     const gameCards = [...dialog.querySelectorAll('.daily-reward-card')].filter(visible);
     const choiceRows = gameCards.length ? gameCards : [...new Set(controls.map(el => {
@@ -48,12 +54,17 @@ function autoHuntPage(command, root = globalThis) {
       return null;
     }).filter(el => el && visible(el)))];
     const options = rewardName ? choiceRows.filter(el => new RegExp(`\\b${rewardName}\\b`, 'i').test(el.textContent || el.getAttribute?.('aria-label') || '')) : [];
-    const claim = controls.filter(el => visible(el) && !el.disabled && /^(?:pegar\s+(?:a\s+)?recompensa|coletar|receber|resgatar|claim|collect|receive)(?:\s+(?:a\s+)?(?:recompensa|reward))?$/i.test((el.textContent || '').trim()));
-    const choice = options.length === 1 ? options[0] : null;
+    // Alguns layouts usam divs clicáveis sem label/radio. O clique no texto do item
+    // sobe até o cartão; só fazemos isso quando há uma única opção com nome exato.
+    const exact = rewardName ? new RegExp(`^\\s*${rewardName}\\s*$`, 'i') : null;
+    const named = exact ? [...dialog.querySelectorAll('*')].filter(el => visible(el) && exact.test(el.textContent || '')) : [];
+    const leaves = named.filter(el => !named.some(other => other !== el && el.contains?.(other)));
+    const claim = controls.filter(el => visible(el) && !el.disabled && /^(?:pegar\s+(?:a\s+)?recompensa|coletar|receber|resgatar|claim|collect|receive)(?:\s+(?:a\s+)?(?:recompensa|reward))?$/i.test((el.textContent || '').trim().replace(/^[^a-zà-ÿ]+/i, '')));
+    const choice = options.length === 1 ? options[0] : leaves.length === 1 ? leaves[0] : null;
     const radio = choice?.matches?.('input[type="radio"], [role="radio"]') ? choice : choice?.querySelector?.('input[type="radio"], [role="radio"]');
     const selected = choice && (radio?.checked === true || radio?.getAttribute?.('aria-checked') === 'true' ||
       choice.getAttribute?.('aria-pressed') === 'true' || choice.getAttribute?.('aria-selected') === 'true' ||
-      (root.__mhRewardChoice?.dialog === dialog && root.__mhRewardChoice?.name === rewardName &&
+      (root.__mhRewardChoice?.name === rewardName &&
         Date.now()-root.__mhRewardChoice.at < 30000));
     if (choice && !selected) {
       (radio || choice).click(); root.__mhRewardChoice={dialog,name:rewardName,at:Date.now()};
@@ -66,7 +77,7 @@ function autoHuntPage(command, root = globalThis) {
       claim[0].click(); return { ok: true, present: true, sent: 'claim', item: rewardName };
     }
     return { ok: true, present: true, reason: !weaponType ? 'Arma equipada não identificada para a recompensa diária' :
-      options.length !== 1 ? `${rewardName}: opção não identificada de forma única` : 'Escolha da recompensa diária precisa de confirmação na tela' };
+      !choice ? `${rewardName}: opção não identificada de forma única` : 'Escolha da recompensa diária precisa de confirmação na tela' };
   }
   if (command?.type === 'roster') {
     const fallback = reason => {
@@ -139,6 +150,8 @@ function autoHuntPage(command, root = globalThis) {
   const cyclopedia = call('cyclopediaCatalog');
   const required = new Map((cyclopedia?.monsters || []).map(m => [m.id, m.killsRequired]));
   const partyInvite = call('partyInvite');
+  const partyCostsOffer = call('partyCostsOffer');
+  const partyInviteConfirm = call('partyInviteConfirm');
   const teamInvite = call('huntTeamInvite');
   const leaderInvite = call('leaderHuntInvite');
   const huntReport = call('huntReport')?.report || null;
@@ -186,8 +199,13 @@ function autoHuntPage(command, root = globalThis) {
     premium: typeof membership === 'boolean' ? membership : null,
     huntId: inHunt ? instance?.scenarioId || null : null,
     party: party ? { leaderId: party.leaderId,
-      members: members.map(m => ({ id: m.id, name: m.name })) } : null,
+      sharedCosts: party.sharedCosts?.active === true,
+      costsOfferPending: party.sharedCosts?.offerPending === true,
+      members: members.map(m => ({ id: m.id, name: m.name,
+        followsLeader: typeof m.followsLeader === 'boolean' ? m.followsLeader : null })) } : null,
     partyInvite: partyInvite ? { fromName: partyInvite.fromName || null } : null,
+    partyCostsOffer: partyCostsOffer ? { kind: partyCostsOffer.kind || null,
+      fromName: partyCostsOffer.fromName || null } : null,
     teamInvite: teamInvite ? { leaderName: teamInvite.leaderName || null,
       huntId: teamInvite.huntId || null, canAnswer: !!teamInvite.canAnswer } : null,
     leaderInvite: leaderInvite ? { leaderName: leaderInvite.leaderName || null,
@@ -213,7 +231,7 @@ function autoHuntPage(command, root = globalThis) {
       promptOpen: call('quickSellPromptOpen') === true
     },
     warning: !!call('huntStartWarning'),
-    partyConfirm: !!call('partyInviteConfirm')
+    partyConfirm: partyInviteConfirm ? { targetName: partyInviteConfirm.targetName || null } : null
   };
   if (command?.type === 'status') return status;
   if (command?.type === 'bestiary') return bestiary?.kills
@@ -351,6 +369,14 @@ function autoHuntPage(command, root = globalThis) {
     g.partyInviteByName(name);
     return { ok: true, sent: true };
   }
+  if (command?.type === 'party-invite-confirm') {
+    if (!partyInviteConfirm || norm(partyInviteConfirm.targetName) !== norm(command.name))
+      return { ok: false, reason: 'Confirmação do convite não encontrada' };
+    if (typeof g.resolvePartyInviteConfirm !== 'function')
+      return { ok: false, reason: 'Confirmação de party indisponível' };
+    g.resolvePartyInviteConfirm(true);
+    return { ok: true, sent: true };
+  }
   if (command?.type === 'party-accept') {
     if (party) return { ok: false, reason: 'Seguidor já está em outra party' };
     if (!partyInvite || norm(partyInvite.fromName) !== norm(command.leaderName))
@@ -366,6 +392,28 @@ function autoHuntPage(command, root = globalThis) {
     if (typeof g.setPartyFollowLeader !== 'function')
       return { ok: false, reason: 'Acompanhamento do líder indisponível' };
     g.setPartyFollowLeader(true);
+    return { ok: true, sent: true };
+  }
+  if (command?.type === 'party-costs-offer') {
+    if (!party || party.leaderId !== playerId || members.length < 2)
+      return { ok: false, reason: 'Party do líder ainda incompleta' };
+    if (party.sharedCosts?.active === true) return { ok: true, already: true };
+    if (party.sharedCosts?.offerPending === true) return { ok: true, pending: true };
+    if (typeof g.offerPartyCosts !== 'function')
+      return { ok: false, reason: 'Rateio indisponível' };
+    g.offerPartyCosts();
+    return { ok: true, sent: true };
+  }
+  if (command?.type === 'party-costs-accept') {
+    if (!party || party.leaderId === playerId ||
+        !members.some(m => m.id === party.leaderId && norm(m.name) === norm(command.leaderName)))
+      return { ok: false, reason: 'Líder do rateio não confere com a party' };
+    if (!partyCostsOffer || partyCostsOffer.kind !== 'on' ||
+        norm(partyCostsOffer.fromName) !== norm(command.leaderName))
+      return { ok: false, reason: 'Proposta de rateio do líder não encontrada' };
+    if (typeof g.respondToPartyCosts !== 'function')
+      return { ok: false, reason: 'Aceite do rateio indisponível' };
+    g.respondToPartyCosts(true);
     return { ok: true, sent: true };
   }
   if (command?.type === 'hunt-accept') {
