@@ -198,8 +198,11 @@ function autoHuntPage(command, root = globalThis) {
     ok: true, character: me.name, playerId, inHunt,
     premium: typeof membership === 'boolean' ? membership : null,
     huntId: inHunt ? instance?.scenarioId || null : null,
-    party: party ? { leaderId: party.leaderId, sharedCosts: party.sharedCosts === true,
-      members: members.map(m => ({ id: m.id, name: m.name })) } : null,
+    party: party ? { leaderId: party.leaderId,
+      sharedCosts: party.sharedCosts?.active === true,
+      costsOfferPending: party.sharedCosts?.offerPending === true,
+      members: members.map(m => ({ id: m.id, name: m.name,
+        followsLeader: typeof m.followsLeader === 'boolean' ? m.followsLeader : null })) } : null,
     partyInvite: partyInvite ? { fromName: partyInvite.fromName || null } : null,
     partyCostsOffer: partyCostsOffer ? { kind: partyCostsOffer.kind || null,
       fromName: partyCostsOffer.fromName || null } : null,
@@ -394,7 +397,8 @@ function autoHuntPage(command, root = globalThis) {
   if (command?.type === 'party-costs-offer') {
     if (!party || party.leaderId !== playerId || members.length < 2)
       return { ok: false, reason: 'Party do líder ainda incompleta' };
-    if (party.sharedCosts === true) return { ok: true, already: true };
+    if (party.sharedCosts?.active === true) return { ok: true, already: true };
+    if (party.sharedCosts?.offerPending === true) return { ok: true, pending: true };
     if (typeof g.offerPartyCosts !== 'function')
       return { ok: false, reason: 'Rateio indisponível' };
     g.offerPartyCosts();
