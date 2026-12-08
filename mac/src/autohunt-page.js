@@ -431,6 +431,18 @@ function autoHuntPage(command, root = globalThis) {
     }
     return { ok: false, reason: 'Convite da caçada escolhida não encontrado' };
   }
+  if (command?.type === 'stop-training') {
+    if (command.character !== me.name) return { ok: false, reason: 'Personagem escolhido não confere' };
+    if (!call('inTraining')) return { ok: true, already: true };
+    const stop = ['stopTraining', 'endTraining', 'cancelTraining'].find(name => typeof g[name] === 'function');
+    if (stop) { g[stop](); return { ok: true, sent: true }; }
+    const buttons = [...(root.document?.querySelectorAll('button, [role="button"]') || [])]
+      .filter(el => !el.disabled && !el.hidden &&
+        (!root.getComputedStyle || root.getComputedStyle(el).display !== 'none') &&
+        /^(?:parar|encerrar|cancelar)\s+(?:o\s+)?treino(?:\s+online)?$|^(?:stop|end|leave)\s+(?:online\s+)?training$/i.test((el.textContent || '').trim()));
+    if (buttons.length !== 1) return { ok: false, reason: 'Controle para encerrar treino não identificado' };
+    buttons[0].click(); return { ok: true, sent: true };
+  }
   if (command?.type === 'start-training') {
     if (command.character !== me.name) return { ok: false, reason: 'Personagem escolhido não confere' };
     if (call('inTraining')) return { ok: true, already: true };
