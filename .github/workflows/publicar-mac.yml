@@ -1,7 +1,7 @@
-name: Publicar Mac tester
+name: Publicar Mac
 on:
   push:
-    branches: [tester-mac]
+    branches: [upload-mac]
 permissions:
   contents: write
 jobs:
@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: tester-mac
+          ref: upload-mac
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           VER=$(tr -d '[:space:]' < VERSION)
-          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           cd mac
           npm ci
           node --test test/autohunt-party.test.js test/autohunt-telemetry.test.js
@@ -43,7 +43,7 @@ jobs:
           set -euo pipefail
           VER=$(tr -d '[:space:]' < VERSION)
           SHELL_VER=$(node -p "require('./mac/package.json').version")
-          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/mac-tester-v$VER"
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/mac-v$VER"
           BUNDLE="files/MultiHunt-$VER.bundle.json"
           ARM="files/MultiHunt-Mac-arm64.dmg"
           INTEL="files/MultiHunt-Mac-x64.dmg"
@@ -54,7 +54,7 @@ jobs:
             --arg armsha "$(shasum -a 256 "$ARM" | cut -d' ' -f1)" \
             --arg iu "$BASE/MultiHunt-Mac-x64.dmg" \
             --arg intelsha "$(shasum -a 256 "$INTEL" | cut -d' ' -f1)" \
-            '{channel:"tester",platform:"mac",version:$v,shellVersion:$sv,minShell:"1.1.0",notes:$notes,bundleUrl:$bu,bundleSha256:$bs,armUrl:$au,armSha256:$armsha,intelUrl:$iu,intelSha256:$intelsha}' \
+            '{channel:"production",platform:"mac",version:$v,shellVersion:$sv,minShell:"1.1.0",notes:$notes,bundleUrl:$bu,bundleSha256:$bs,armUrl:$au,armSha256:$armsha,intelUrl:$iu,intelSha256:$intelsha}' \
             > files/manifest.json
           (cd files && shasum -a 256 * > SHA256SUMS.txt)
       - name: Criar release
@@ -62,6 +62,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          test -f PRODUCTION_APPROVED || { echo "Falta PRODUCTION_APPROVED: publique primeiro no canal tester."; exit 1; }
           VER=$(tr -d '[:space:]' < VERSION)
-          gh release create "mac-tester-v$VER" files/* --repo "$GITHUB_REPOSITORY" --target main \
-            --title "MultiHunt Mac tester $VER" --notes-file NOTES.md --latest=false --prerelease
+          gh release create "mac-v$VER" files/* --repo "$GITHUB_REPOSITORY" --target main \
+            --title "MultiHunt Mac $VER" --notes-file NOTES.md --latest=false
+      - name: Avisar o site
+        env:
+          HOOK_SECRET: ${{ secrets.RELEASE_HOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$HOOK_SECRET"
+          VER=$(tr -d '[:space:]' < VERSION)
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/mac-v$VER"
+          ARM="files/MultiHunt-Mac-arm64.dmg"
+          INTEL="files/MultiHunt-Mac-x64.dmg"
+          jq -n --arg v "$VER" --rawfile notes NOTES.md \
+            --arg au "$BASE/MultiHunt-Mac-arm64.dmg" \
+            --arg armsha "$(shasum -a 256 "$ARM" | cut -d' ' -f1)" \
+            --argjson az "$(stat -f%z "$ARM")" \
+            --arg iu "$BASE/MultiHunt-Mac-x64.dmg" \
+            --arg intelsha "$(shasum -a 256 "$INTEL" | cut -d' ' -f1)" \
+            --argjson iz "$(stat -f%z "$INTEL")" \
+            '{platform:"mac",version:$v,notes:$notes,armUrl:$au,armSha256:$armsha,armSize:$az,intelUrl:$iu,intelSha256:$intelsha,intelSize:$iz}' > payload.json
+          curl -fsS -X POST 'https://multihunt.lovable.app/api/webhooks/release' \
+            -H "authorization: Bearer $HOOK_SECRET" -H 'content-type: application/json' --data @payload.json
+      - name: Limpar ramo de envio
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/upload-mac" || true
+
