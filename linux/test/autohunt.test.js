@@ -40,10 +40,10 @@ test('saída antecipada pausa e não indica reinício', () => {
 
 test('stamina baixa espera recuperação após o fim da caçada', () => {
   const engine = create(); engine.start();
-  assert.match(engine.tick(active(0, { staminaMs: 60 * 60000 }), 1000), /limite de stamina/i);
-  assert.equal(engine.tick(idle({ staminaMs: 60 * 60000 }), 6000), 'Aguardando motivo do fim da caçada');
-  assert.equal(engine.tick(idle({ staminaMs: 60 * 60000 }), 21000), 'Descansando');
-  assert.equal(engine.tick(idle({ staminaMs: 720 * 60000 }), 22000), 'Aguardando reinício');
+  assert.match(engine.tick(active(0, { staminaMs: 20 * 60000 }), 1000), /limite de stamina/i);
+  assert.equal(engine.tick(idle({ staminaMs: 20 * 60000 }), 6000), 'Aguardando motivo do fim da caçada');
+  assert.equal(engine.tick(idle({ staminaMs: 20 * 60000 }), 21000), 'Descansando');
+  assert.equal(engine.tick(idle({ staminaMs: 30 * 60000 }), 22000), 'Aguardando reinício');
 });
 
 test('morte, desconexão e troca de personagem pausam', () => {
