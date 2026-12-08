@@ -3,6 +3,22 @@
   const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
   const str = v => typeof v === 'string' ? v.slice(0,120) : null;
   const hunt = h => h ? {id: typeof h.id === 'number' ? h.id : str(h.id), name:str(h.name), tier:num(h.tier), tierName:str(h.tierName), partySize:num(h.partySize)} : null;
+  function uiState(){
+    if(typeof document==='undefined')return null;
+    const ids=['huntDiagToggle','btnAddAccount','autoHuntToggle','btnToolHunt','btnToolAuction','btnToolLibrary','btnToolChars','btnToolAlerts'];
+    const controls=Object.fromEntries(ids.map(id=>{
+      const el=document.getElementById(id);
+      if(!el)return [id,{missing:true}];
+      const r=el.getBoundingClientRect(), hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      return [id,{handler:typeof el.onclick,visible:!!(r.width&&r.height),hitId:hit?.id||null,
+        hitTag:hit?.tagName||null,hitClass:typeof hit?.className==='string'?hit.className.slice(0,80):null}];
+    }));
+    return {appReady:!!root.appReady,toolsReady:!!root.__mhToolsReady,
+      toolsInitError:root.__mhToolsInitError||null,autoHuntBound:!!root.__mhAutoHuntBound,
+      startupWarning:root.__mhStartupWarning||null,goldEnabled:typeof Lic!=='undefined'?Lic.can('autohunt'):null,
+      gateOpen:!document.getElementById('gate')?.hidden,tourOpen:!document.getElementById('tour')?.hidden,
+      openModals:[...document.querySelectorAll('.modal')].filter(el=>!el.hidden).map(el=>el.id),controls};
+  }
   function create(){
     let active=false, rows=[], accounts=new Map(), dropped=0;
     return { start(){active=true; rows=[]; accounts=new Map(); dropped=0; this.record(null,null,'diagnostic-start');}, stop(){active=false;}, get active(){return active;}, get count(){return rows.length;}, record(id,s,status){
@@ -10,7 +26,7 @@
       if(id!=null&&!accounts.has(id))accounts.set(id,accounts.size+1);
       const row={at:new Date().toISOString(),account:id==null?null:accounts.get(id),status,logged:!!s?.logged,staminaMs:num(s?.staminaMs),remainingMs:num(s?.huntSessionRemainingMs),draining:!!s?.staminaDraining,dead:!!s?.dead,health:num(s?.health),maxHealth:num(s?.maxHealth),hunt:hunt(s?.huntInfo || s?.hunt),selection:hunt(s?.screenHunt)};
       if(rows.length>=10000){rows.shift();dropped++;} rows.push(row);
-    }, export(){return {schema:1,dropped,rows:rows.slice()};}};
+    }, export(){return {schema:1,dropped,ui:uiState(),rows:rows.slice()};}};
   }
   if(typeof module !== 'undefined' && module.exports){module.exports=create;return;}
   const d=root.HuntDiagnostics=create();

@@ -79,11 +79,14 @@ async function run(){
   win.webContents.on('console-message',(_,level,msg)=>{if(level>=2)console.log('renderer:',msg.slice(0,300));});
   const js=code=>win.webContents.executeJavaScript(code);
   await sleep(700);
+  if (process.env.MULTIHUNT_SMOKE_SIDEBAR_FAIL === '1')
+    await js(`Chars.renderSide = () => { throw new Error('sidebar test failure'); }; true`);
   await js(`(()=>{const f=document.getElementById('gateLogin');f.email.value='test@example.test';f.password.value='test';f.requestSubmit();})()`);
   for(let i=0;i<100;i++){if(await js(`window.appReady===true`))break;await sleep(100);}
   if (process.env.MULTIHUNT_SMOKE_SAVED === '1') await sleep(6500);
   const ready=await js(`window.appReady===true`);
   const before=await js(`({diag:document.getElementById('huntDiagToggle').textContent,diagHandler:typeof document.getElementById('huntDiagToggle').onclick,autoHandler:typeof document.getElementById('autoHuntToggle').onclick,exportDisabled:document.getElementById('huntDiagExport').disabled})`);
+  const startupWarning=await js(`window.__mhStartupWarning || null`);
   const hit=await js(`['huntDiagToggle','huntDiagExport','autoHuntToggle'].map(id=>{const b=document.getElementById(id),r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {id,x,y,hit:document.elementFromPoint(x,y)?.id}})`);
   const tourBefore=await js(`!document.getElementById('tour').hidden`);
   win.webContents.sendInputEvent({type:'mouseDown',x:hit[0].x,y:hit[0].y,button:'left',clickCount:1});
@@ -97,7 +100,7 @@ async function run(){
   const tourAfter=await js(`!document.getElementById('tour').hidden`);
   const bridge=await js(`(async()=>{const ensured=await Tools.ensureBridge();if(typeof Tools.bridgeTick==='function'&&Tools._db()?.bridge) await Tools.bridgeTick();return {toolsReady:!!window.__mhToolsReady,bridgeReady:!!Tools._db()?.bridge,bridgeTick:typeof Tools.bridgeTick,ensured,licensePaid:Lic.pro,premiumType:typeof (await window.api.lic.premium())}})()`);
   const pageRecovery = await js(`({visible:!document.querySelector('.pane[data-id="a1"] .page-recovery')?.hidden,ready:!!panes.get('a1')?.domReady})`);
-  console.log(JSON.stringify({ready,before,hit,tourBefore,tourAfter,diag,auto,bridge,pageRecovery,badPageRequests}));
+  console.log(JSON.stringify({ready,before,startupWarning,hit,tourBefore,tourAfter,diag,auto,bridge,pageRecovery,badPageRequests}));
   const blockedByTour = hit.every(x => x.hit === 'tour') &&
     diag.label === 'Iniciar diagnóstico' && !auto.open;
   const ok = process.env.MULTIHUNT_EXPECT_TOUR_BLOCK === '1'
@@ -105,6 +108,7 @@ async function run(){
     : ready && before.diagHandler === 'function' && before.autoHandler === 'function' &&
       hit.every(x => x.hit === x.id) && diag.label === 'Parar diagnóstico' &&
       !diag.exportDisabled && auto.open &&
+      (process.env.MULTIHUNT_SMOKE_SIDEBAR_FAIL !== '1' || startupWarning === 'sideInfo') &&
       (process.env.MULTIHUNT_SMOKE_TOUR !== '1' || (tourBefore && !tourAfter)) &&
       (process.env.MULTIHUNT_SMOKE_STALE_TOOLS !== '1' ||
         (bridge.toolsReady && bridge.bridgeReady && bridge.bridgeTick === 'function')) &&

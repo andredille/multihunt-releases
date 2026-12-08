@@ -28,8 +28,9 @@ jobs:
           test -f dist/MultiHunt-Mac-arm64.zip
       - name: Testar cliques da interface com pacote distribuído
         env:
-          MULTIHUNT_SMOKE_BUNDLE: dist/MultiHunt-1.2.37.bundle.json
+          MULTIHUNT_SMOKE_BUNDLE: dist/MultiHunt-1.2.37.2.bundle.json
         run: |
           cd mac
           ./node_modules/.bin/electron test/ui-smoke.cjs
           MULTIHUNT_SMOKE_SAVED=1 MULTIHUNT_SMOKE_TOUR=1 ./node_modules/.bin/electron test/ui-smoke.cjs
+          MULTIHUNT_SMOKE_SAVED=1 MULTIHUNT_SMOKE_SIDEBAR_FAIL=1 ./node_modules/.bin/electron test/ui-smoke.cjs
