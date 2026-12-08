@@ -72,6 +72,7 @@ jobs:
           set -euo pipefail
           VER=$(tr -d '[:space:]' < ../VERSION)
           [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION inválida: $VER"; exit 1; }
+          cp ../NOTES.md app/src/main/assets/whats-new.txt
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease -PmhVersion="$VER"
           mkdir -p ../files

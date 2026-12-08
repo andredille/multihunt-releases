@@ -1383,6 +1383,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
         menu.add(0, 16, 9, "🎁 Convidar amigos")
         menu.add(0, 10, 9, "Avisos no Telegram")
         menu.add(0, 11, 10, "Procurar atualização")
+        menu.add(0, 21, 10, "Novidades da versão")
         m.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> accountDialog(null, null)
@@ -1405,6 +1406,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
                 17 -> gridPickDialog()
                 18 -> { state.cleanGrid = !state.cleanGrid; applyLayout(); save() }
                 11 -> Updater.check(this)
+                21 -> showWhatsNew()
                 12 -> zoomDialog()
                 15 -> memoryDialog()
                 14 -> fpsDialog()
@@ -1443,6 +1445,30 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
     private fun showTutorialOnce() {
         val prefs = getSharedPreferences("mh_onboarding", MODE_PRIVATE)
         if (!prefs.getBoolean("tour_done", false)) showTutorial(0)
+        else showWhatsNewOnce()
+    }
+
+    private fun showWhatsNewOnce() {
+        val prefs = getSharedPreferences("mh_whats_new", MODE_PRIVATE)
+        val version = BuildConfig.VERSION_NAME
+        if (prefs.getString("shown_version", null) == version) return
+        prefs.edit().putString("shown_version", version).apply()
+        val updated = runCatching {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            info.lastUpdateTime - info.firstInstallTime > 1000L
+        }.getOrDefault(false)
+        if (updated && !isFinishing) showWhatsNew()
+    }
+
+    private fun showWhatsNew() {
+        val notes = runCatching {
+            assets.open("whats-new.txt").bufferedReader().use { it.readText().trim().take(2000) }
+        }.getOrDefault("")
+        AlertDialog.Builder(this)
+            .setTitle("Novidades · ${BuildConfig.VERSION_NAME}")
+            .setMessage(notes.ifEmpty { "Correções e melhorias desta versão do MultiHunt." })
+            .setPositiveButton("Entendi", null)
+            .show()
     }
 
     private fun showTutorial(step: Int) {
@@ -1452,7 +1478,10 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
             "Abra os painéis de Contas, Caçada, Leilão e Alertas pelo botão 🧰. O Auto Hunt aparece para contas do plano Gold.",
             "No menu ⋮ você pode ativar a reconexão automática e manter as contas rodando em segundo plano. Confira as opções de bateria do Android."
         )
-        val finish = { getSharedPreferences("mh_onboarding", MODE_PRIVATE).edit().putBoolean("tour_done", true).apply() }
+        val finish = {
+            getSharedPreferences("mh_onboarding", MODE_PRIVATE).edit().putBoolean("tour_done", true).apply()
+            handler.postDelayed({ if (!isFinishing) showWhatsNewOnce() }, 250)
+        }
         AlertDialog.Builder(this)
             .setTitle("MultiHunt · ${step + 1} de ${steps.size}")
             .setMessage(steps[step])
