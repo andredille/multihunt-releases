@@ -1,9 +1,9 @@
-name: Testar Auto Hunt Mac sem publicar
+name: Testar Mac e publicar correção tester
 on:
   push:
     branches: [codex/beta-autohunt-resilience, codex/mac-buttons-diagnostic]
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: macos-15
@@ -34,3 +34,29 @@ jobs:
           ./node_modules/.bin/electron test/ui-smoke.cjs
           MULTIHUNT_SMOKE_SAVED=1 MULTIHUNT_SMOKE_TOUR=1 ./node_modules/.bin/electron test/ui-smoke.cjs
           MULTIHUNT_SMOKE_SAVED=1 MULTIHUNT_SMOKE_SIDEBAR_FAIL=1 ./node_modules/.bin/electron test/ui-smoke.cjs
+      - name: Publicar somente no canal tester Mac
+        if: github.ref == 'refs/heads/codex/mac-buttons-diagnostic'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER=$(node -p "require('./mac/src/version.json').version")
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          TAG="mac-tester-v$VER"
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          ARM="mac/dist/MultiHunt-Mac-arm64.dmg"
+          INTEL="mac/dist/MultiHunt-Mac-x64.dmg"
+          BUNDLE="mac/dist/MultiHunt-$VER.bundle.json"
+          SHELL=$(node -p "require('./mac/package.json').version")
+          printf '%s\n' 'Corrige a inicialização: se uma aba ou o resumo lateral falhar, os botões de Auto Hunt e ferramentas continuam disponíveis. O diagnóstico exportado agora registra o estado desses botões.' > mac/dist/NOTES.md
+          jq -n --arg v "$VER" --arg sv "$SHELL" --rawfile notes mac/dist/NOTES.md \
+            --arg bu "$BASE/MultiHunt-$VER.bundle.json" \
+            --arg bs "$(shasum -a 256 "$BUNDLE" | cut -d' ' -f1)" \
+            --arg au "$BASE/MultiHunt-Mac-arm64.dmg" \
+            --arg armsha "$(shasum -a 256 "$ARM" | cut -d' ' -f1)" \
+            --arg iu "$BASE/MultiHunt-Mac-x64.dmg" \
+            --arg intelsha "$(shasum -a 256 "$INTEL" | cut -d' ' -f1)" \
+            '{channel:"tester",platform:"mac",version:$v,shellVersion:$sv,minShell:"1.1.0",notes:$notes,bundleUrl:$bu,bundleSha256:$bs,armUrl:$au,armSha256:$armsha,intelUrl:$iu,intelSha256:$intelsha}' > mac/dist/manifest.json
+          gh release create "$TAG" "$ARM" "$INTEL" "$BUNDLE" mac/dist/manifest.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "MultiHunt Mac tester $VER" \
+            --notes-file mac/dist/NOTES.md --prerelease --latest=false
