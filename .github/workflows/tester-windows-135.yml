@@ -1,7 +1,7 @@
 name: Publicar pacote Windows para testadores
 on:
   push:
-    branches: [codex/tester-windows-135]
+    branches: [tester-windows]
 permissions:
   contents: write
 jobs:
@@ -19,7 +19,7 @@ jobs:
           BUNDLE="files/MultiHunt-$VER.bundle.json"
           test -f "$BUNDLE"
           SHA=$(sha256sum "$BUNDLE" | cut -d' ' -f1)
-          node -e "const b=require('./$BUNDLE'); if(b.version!=='$VER'||b.minShell!=='1.1.0'||!b.files['library.js']) process.exit(1)"
+          node -e "const b=require('./$BUNDLE'); if(b.version!=='$VER'||b.minShell!=='1.1.0'||!b.files['library.js']||!b.files['autohunt-party.js']||!b.files['news.js']) process.exit(1)"
           BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/windows-tester-v$VER"
           jq -n --arg url "$BASE/MultiHunt-$VER.bundle.json" --arg version "$VER" --arg sha "$SHA" \
             '{channel:"tester",platform:"windows",version:$version,minShell:"1.1.0",bundleUrl:$url,bundleSha256:$sha}' \
