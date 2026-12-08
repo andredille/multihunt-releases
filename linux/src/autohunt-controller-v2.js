@@ -8,6 +8,8 @@
   const duration = ms => { const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000)); return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
   const latest = new Map(), rosters = new Map(), catalogs = new Map(), runs = new Map();
   const commands = root.createAutoHuntCommandRunner();
+  const partyCoordinator = root.createAutoHuntParty({ game, focus: id => activate(id),
+    activeId: () => cfg.ui.activeId, say, stop });
   const persistentRecovery = true;
   const enabledProfiles = () => Array.isArray(cfg?.autoHuntEnabledProfiles) ? cfg.autoHuntEnabledProfiles : [];
   const attention = () => (cfg.autoHuntAttention ||= {});
@@ -405,7 +407,9 @@
       huntName:(catalogs.get(spec.leaderId)||[]).find(h=>h.id===spec.huntId)?.name || spec.huntId, tier:spec.tier,
       engine, report:root.createAutoHuntReport(), reportSavedAt:0, started:already, seenActive:already,
       adopting:already, lastStartAt:already ? Date.now() : 0, lastReportAt:null,
-      inviteAt:new Map(), inviteTries:new Map(), following:new Set(), stage:0, switching:null,
+      inviteAt:new Map(), inviteTries:new Map(), following:new Set(), followSentAt:new Map(),
+      rateioRequestedAt:0,
+      switching:null,
       afterStamina:spec.afterStamina, trainingSkill:spec.trainingSkill, goal:p.goal||'normal',
       bestiaryHunts:(p.bestiaryHunts||[]).slice(), tuneAttacks:!!p.tuneAttacks, autoDispatch:p.autoDispatch!==false,
       bestCheckedStartAt:null, bestSelected:already, bestTargets:new Map(), bestCheckAt:0, bestLeaveAt:0,
@@ -469,45 +473,6 @@
     if (!party || party.leaderId !== leader.playerId) return false;
     const expected = statuses.map(s=>norm(s.character)).sort(), actual = party.members.map(m=>norm(m.name)).sort();
     return expected.length === actual.length && actual.every((n,i)=>n===expected[i]) && statuses.slice(1).every(s=>s.party?.leaderId===leader.playerId);
-  }
-  async function party(r, statuses) {
-    const leader = statuses[0], followers = statuses.slice(1);
-    if (!r.followers.length) { if (leader.party?.members?.length > 1) { stop(r,'Pausado: conta em outra party'); return false; } return true; }
-    const expected = statuses.map(s=>norm(s.character)), group = leader.party;
-    if (group && group.leaderId !== leader.playerId) { stop(r,'Pausado: líder não lidera a party'); return false; }
-    if (group?.members?.some(m=>!expected.includes(norm(m.name)))) { stop(r,'Pausado: party contém outra pessoa'); return false; }
-    for (let i=0;i<followers.length;i++) {
-      const f=followers[i], id=r.followers[i];
-      if (f.party && f.party.leaderId !== leader.playerId) { stop(r,'Pausado: seguidor em outra party'); return false; }
-      if (f.party) continue;
-      r.following.delete(id);
-      if (f.partyInvite) {
-        if (norm(f.partyInvite.fromName)!==norm(leader.character)) { stop(r,'Pausado: convite de outra pessoa'); return false; }
-        const out=await game(id,{type:'party-accept',leaderName:leader.character});
-        if (!out.ok) { stop(r,`Pausado: ${out.reason}`); return false; }
-        say(r,`Aceitando party: ${f.character}`); return false;
-      }
-      const tries=r.inviteTries.get(id)||0, last=r.inviteAt.get(id)||0;
-      if (Date.now()-last>=20000) {
-        if (tries>=3) { stop(r,`Pausado: ${f.character} não entrou na party`); return false; }
-        const out=await game(r.leaderId,{type:'party-invite',name:f.character});
-        if (!out.ok) { stop(r,`Pausado: ${out.reason}`); return false; }
-        r.inviteAt.set(id,Date.now()); r.inviteTries.set(id,tries+1); say(r,`Convite enviado a ${f.character}`);
-      } else say(r,`Aguardando ${f.character} entrar na party`);
-      return false;
-    }
-    const actual=group?.members?.map(m=>norm(m.name)).sort()||[], wanted=expected.sort();
-    if (actual.length!==wanted.length || actual.some((n,i)=>n!==wanted[i])) { say(r,'Aguardando atualização da party'); return false; }
-    return true;
-  }
-  async function follow(r, statuses) {
-    for (let i=0;i<r.followers.length;i++) {
-      const id=r.followers[i]; if (r.following.has(id)) continue;
-      const out=await game(id,{type:'party-follow-leader',leaderId:statuses[0].playerId,leaderName:statuses[0].character});
-      if (!out.ok) { stop(r,`Pausado: ${out.reason}`); return false; }
-      r.following.add(id); say(r,`${statuses[i+1].character} acompanhando o líder`);
-    }
-    return true;
   }
   async function accept(r, statuses, snaps) {
     const leader=statuses[0].character;
@@ -831,7 +796,9 @@
         r.report.setMembership(personKey(id,r.names.get(id)),s.premium);
         if (r.statusTimeouts.delete(id))
           r.report.event(personKey(id,r.names.get(id)),`${r.names.get(id)}: leitura do jogo restabelecida`,'info');
-        if (s.warning||s.partyConfirm) { stop(r,'Pausado: confirmação do jogo requer atenção'); return; }
+        if (s.warning || (s.partyConfirm && (id!==r.leaderId || !r.followers.length))) {
+          stop(r,'Pausado: confirmação do jogo requer atenção'); return;
+        }
         r.report.setRoutes(personKey(id,r.names.get(id)),s.dispatch);
         r.report.recordInventory(personKey(id,r.names.get(id)),s.carried);
       }
@@ -906,8 +873,7 @@
       }
       if (snaps.some(s=>s.staminaMs<r.engine.settings.minimum*60000)) { if (await stamina(r,snaps,statuses)) return; say(r,'Aguardando stamina mínima'); return; }
       if (!await prepareAttacks(r) || !runs.has(r.id)) return;
-      if (!await party(r,statuses)||!runs.has(r.id)) return;
-      if (!await follow(r,statuses)||!runs.has(r.id)) return;
+      if (!await partyCoordinator.prepare(r,statuses)||!runs.has(r.id)) return;
       const out=await game(r.leaderId,{type:'start-hunt',huntId:r.huntId,tier:r.tier,withTeam:!!r.followers.length,memberNames:r.followers.map(id=>r.names.get(id))});
       if (!out.ok) { stop(r,`Pausado: ${out.reason}`); return; }
       if (attention()[r.id]?.retry) { delete attention()[r.id]; save(); }
