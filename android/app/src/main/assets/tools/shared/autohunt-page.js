@@ -150,6 +150,8 @@ function autoHuntPage(command, root = globalThis) {
   const cyclopedia = call('cyclopediaCatalog');
   const required = new Map((cyclopedia?.monsters || []).map(m => [m.id, m.killsRequired]));
   const partyInvite = call('partyInvite');
+  const partyCostsOffer = call('partyCostsOffer');
+  const partyInviteConfirm = call('partyInviteConfirm');
   const teamInvite = call('huntTeamInvite');
   const leaderInvite = call('leaderHuntInvite');
   const huntReport = call('huntReport')?.report || null;
@@ -196,9 +198,11 @@ function autoHuntPage(command, root = globalThis) {
     ok: true, character: me.name, playerId, inHunt,
     premium: typeof membership === 'boolean' ? membership : null,
     huntId: inHunt ? instance?.scenarioId || null : null,
-    party: party ? { leaderId: party.leaderId,
+    party: party ? { leaderId: party.leaderId, sharedCosts: party.sharedCosts === true,
       members: members.map(m => ({ id: m.id, name: m.name })) } : null,
     partyInvite: partyInvite ? { fromName: partyInvite.fromName || null } : null,
+    partyCostsOffer: partyCostsOffer ? { kind: partyCostsOffer.kind || null,
+      fromName: partyCostsOffer.fromName || null } : null,
     teamInvite: teamInvite ? { leaderName: teamInvite.leaderName || null,
       huntId: teamInvite.huntId || null, canAnswer: !!teamInvite.canAnswer } : null,
     leaderInvite: leaderInvite ? { leaderName: leaderInvite.leaderName || null,
@@ -224,7 +228,7 @@ function autoHuntPage(command, root = globalThis) {
       promptOpen: call('quickSellPromptOpen') === true
     },
     warning: !!call('huntStartWarning'),
-    partyConfirm: !!call('partyInviteConfirm')
+    partyConfirm: partyInviteConfirm ? { targetName: partyInviteConfirm.targetName || null } : null
   };
   if (command?.type === 'status') return status;
   if (command?.type === 'bestiary') return bestiary?.kills
@@ -362,6 +366,14 @@ function autoHuntPage(command, root = globalThis) {
     g.partyInviteByName(name);
     return { ok: true, sent: true };
   }
+  if (command?.type === 'party-invite-confirm') {
+    if (!partyInviteConfirm || norm(partyInviteConfirm.targetName) !== norm(command.name))
+      return { ok: false, reason: 'Confirmação do convite não encontrada' };
+    if (typeof g.resolvePartyInviteConfirm !== 'function')
+      return { ok: false, reason: 'Confirmação de party indisponível' };
+    g.resolvePartyInviteConfirm(true);
+    return { ok: true, sent: true };
+  }
   if (command?.type === 'party-accept') {
     if (party) return { ok: false, reason: 'Seguidor já está em outra party' };
     if (!partyInvite || norm(partyInvite.fromName) !== norm(command.leaderName))
@@ -377,6 +389,27 @@ function autoHuntPage(command, root = globalThis) {
     if (typeof g.setPartyFollowLeader !== 'function')
       return { ok: false, reason: 'Acompanhamento do líder indisponível' };
     g.setPartyFollowLeader(true);
+    return { ok: true, sent: true };
+  }
+  if (command?.type === 'party-costs-offer') {
+    if (!party || party.leaderId !== playerId || members.length < 2)
+      return { ok: false, reason: 'Party do líder ainda incompleta' };
+    if (party.sharedCosts === true) return { ok: true, already: true };
+    if (typeof g.offerPartyCosts !== 'function')
+      return { ok: false, reason: 'Rateio indisponível' };
+    g.offerPartyCosts();
+    return { ok: true, sent: true };
+  }
+  if (command?.type === 'party-costs-accept') {
+    if (!party || party.leaderId === playerId ||
+        !members.some(m => m.id === party.leaderId && norm(m.name) === norm(command.leaderName)))
+      return { ok: false, reason: 'Líder do rateio não confere com a party' };
+    if (!partyCostsOffer || partyCostsOffer.kind !== 'on' ||
+        norm(partyCostsOffer.fromName) !== norm(command.leaderName))
+      return { ok: false, reason: 'Proposta de rateio do líder não encontrada' };
+    if (typeof g.respondToPartyCosts !== 'function')
+      return { ok: false, reason: 'Aceite do rateio indisponível' };
+    g.respondToPartyCosts(true);
     return { ok: true, sent: true };
   }
   if (command?.type === 'hunt-accept') {
