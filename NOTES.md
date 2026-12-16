@@ -1,1 +1,1 @@
-MultiHunt Mac 1.2.38: mantém Auto Hunt, Caçada, Leilão, Biblioteca, Contas e Alertas disponíveis mesmo se uma aba ou o resumo lateral falhar na inicialização. O diagnóstico exportado registra o estado dos botões. Após o limite de 4 horas da sessão grátis, o Auto Hunt retoma a caçada quando há pelo menos 30 minutos de stamina; troca de personagem ou treino começa abaixo desse limite.
+Auto Hunt: confirma saída antecipada por 10 segundos; sem resposta, tenta retomar. Registra a saída e a decisão no diagnóstico.

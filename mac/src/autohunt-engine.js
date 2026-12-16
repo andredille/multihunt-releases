@@ -10,23 +10,25 @@
     });
     let enabled = false, name = null, last = null, remaining = null, duration = null, lastActiveAt = null;
     let wasActive = false, resting = false, due = null, state = 'Desativado';
-    let reportBaseline = null, endCandidateAt = null, mismatchAt = null;
+    let reportBaseline = null, endCandidateAt = null, mismatchAt = null, exitPending = null;
     return {
       settings,
       get state() { return state; },
       get enabled() { return enabled; },
       get last() { return last; },
       get restartDue() { return enabled && state === 'Pronto para reiniciar'; },
+      get pendingExit() { return exitPending; },
+      resumeExit() { if (exitPending) exitPending.resume = true; },
       start() {
         enabled = true; name = null; last = null; remaining = null; duration = null; lastActiveAt = null;
         wasActive = false; resting = false; due = null;
-        reportBaseline = null; endCandidateAt = null; mismatchAt = null;
+        reportBaseline = null; endCandidateAt = null; mismatchAt = null; exitPending = null;
         state = 'Aguardando início';
       },
-      stop(reason = 'Desativado') { enabled = false; due = null; state = reason; },
+      stop(reason = 'Desativado') { enabled = false; due = null; exitPending = null; state = reason; },
       acknowledgeRestart() {
         if (!this.restartDue) return false;
-        due = null; reportBaseline = null; endCandidateAt = null; mismatchAt = null;
+        due = null; reportBaseline = null; endCandidateAt = null; mismatchAt = null; exitPending = null;
         state = 'Aguardando entrada'; return true;
       },
       tick(s, now = Date.now()) {
@@ -55,7 +57,7 @@
           duration = Number.isFinite(s.analyzer?.durationMs) ? s.analyzer.durationMs : null;
           lastActiveAt = now;
           if (!wasActive) reportBaseline = s.huntReport?.endedAt ?? null;
-          wasActive = true; due = null; endCandidateAt = null; mismatchAt = null;
+          wasActive = true; due = null; endCandidateAt = null; mismatchAt = null; exitPending = null;
           if (s.staminaMs <= settings.minimum * 60000) resting = true;
           state = resting ? 'Caçando · limite de stamina atingido' : 'Caçando';
           return state;
@@ -75,22 +77,34 @@
           const naturalTimer = (Number.isFinite(remaining) && remaining <= elapsedSinceReading + 15000) ||
             (Number.isFinite(duration) && duration >= sessionLimit - 15000) ||
             (Number.isFinite(report?.durationMs) && report.durationMs >= sessionLimit - 15000);
-          const manualReason = ['left', 'manual', 'death', 'disconnect'].includes(report?.reason);
-          if (reported && (manualReason || (report.reason !== 'session' && report.reason !== 'stamina' && !naturalTimer))) {
-            this.stop('Pausado: caçada encerrada sem término natural'); return state;
-          }
-          if (!reported && (!Number.isFinite(remaining) || naturalTimer)) {
+          if (!reported && !Number.isFinite(remaining)) {
             endCandidateAt ??= now;
             if (now - endCandidateAt < 15000) {
               state = 'Aguardando motivo do fim da caçada'; return state;
             }
-            if (!naturalTimer) { this.stop('Pausado: motivo do fim da caçada não confirmado'); return state; }
           }
+          const manualReason = ['left', 'manual', 'death', 'disconnect'].includes(report?.reason);
+          const uncertain = (reported && (manualReason ||
+            (report.reason !== 'session' && report.reason !== 'stamina' && !naturalTimer))) ||
+            (!reported && !naturalTimer);
+          if (uncertain) {
+            exitPending ||= { at: now, remainingMs: remaining, reportReason: reported ? report.reason || null : null,
+              reportEndedAt: reported ? report.endedAt : null, lastActiveAt, resume: false };
+            if (!exitPending.resume && now - exitPending.at < 10000) {
+              state = 'Saída antecipada · aguardando confirmação'; return state;
+            }
+            exitPending = null;
+          } else if (!reported && naturalTimer) {
+            exitPending = null;
+            endCandidateAt ??= now;
+            if (now - endCandidateAt < 15000) {
+              state = 'Aguardando motivo do fim da caçada'; return state;
+            }
+          } else exitPending = null;
           wasActive = false;
-          if (!reported && !naturalTimer && remaining > 15000) { this.stop('Pausado: saída antecipada'); return state; }
           if (!last) { this.stop('Pausado: caçada não identificada'); return state; }
           if (reported && report.reason === 'stamina') resting = true;
-          due = now + settings.delay * 1000;
+          due = uncertain ? now : now + settings.delay * 1000;
         }
         if (s.staminaMs <= settings.minimum * 60000) resting = true;
         if (resting) {
