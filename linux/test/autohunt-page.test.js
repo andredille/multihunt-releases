@@ -332,3 +332,50 @@ test('inventário soma mochila, bolsa e equipamento sem repetir o mesmo item', (
   assert.deepEqual(command({ type: 'status' }, root).carried.items,
     [{ id: 1, name: 'Loot', count: 5 }, { id: 2, name: 'Sword', count: 1 }]);
 });
+
+test('capacidade mede peso usado sem repetir equipamento listado na mochila', () => {
+  const sword={ uid:'sword', itemId:2, weight:1000, count:1 };
+  const { root }=game({ playerStats:()=>({capacity:10000}), inventory:()=>({
+    slots:[{uid:'loot',itemId:1,weight:4000,count:2},sword], satchel:[],
+    equipment:{weapon:sword}
+  }) });
+  assert.deepEqual(command({type:'status'},root).capacity,{used:9000,max:10000,ratio:0.9});
+});
+
+test('despacho na cidade preserva a rota de venda e depot', () => {
+  let prompt=false,confirmed=0;
+  const marked=new Set([1,2]), routes=new Map([[1,'sell'],[2,'depot']]);
+  const rows=[
+    {item:{itemId:1},counts:{sell:2,depot:2},unitPrice:5},
+    {item:{itemId:2},counts:{sell:0,depot:1},unitPrice:null}
+  ];
+  const {root}=game({quickSellItemIds:()=>marked,dispatchRoutes:()=>routes,quickSellRows:()=>rows,
+    openQuickSellPrompt:()=>{prompt=true},quickSellPromptOpen:()=>prompt,
+    confirmQuickSell:()=>{prompt=false;confirmed++}});
+  const selected=command({type:'dispatch-select',city:true,character:'Leader'},root).selected;
+  assert.deepEqual(selected,[{id:1,route:'sell'},{id:2,route:'depot'}]);
+  assert.equal(command({type:'dispatch-open',city:true,character:'Leader',selected},root).ok,true);
+  assert.equal(command({type:'dispatch-confirm',city:true,character:'Leader',selected},root).ok,true);
+  assert.equal(confirmed,1);
+});
+
+test('fallback transfere apenas loot marcado ao depot, nunca equipamento', () => {
+  const moves=[];
+  let depot=null, opened=0;
+  const loot={uid:'loot',itemId:1,count:2,weight:500};
+  const gear={uid:'gear',itemId:2,count:1,weight:500};
+  let slots=[loot,gear];
+  const {root}=game({inventory:()=>({slots,satchel:[],equipment:{weapon:gear}}),
+    quickSellItemIds:()=>new Set([1,2]),dispatchRoutes:()=>new Map([[1,'sell'],[2,'depot']]),
+    quickSellRows:()=>null,
+    depot:()=>depot,openDepot:()=>{opened++},
+    moveItem:(from,to)=>moves.push({from,to})});
+  assert.equal(command({type:'city-depot-transfer',character:'Leader'},root).pending,'opening');
+  assert.equal(opened,1);
+  depot=[null,null];
+  const out=command({type:'city-depot-transfer',character:'Leader'},root);
+  assert.equal(out.sent,true); assert.equal(out.itemId,1);
+  assert.deepEqual(moves,[{from:{container:'backpack',index:0},to:{container:'depot',index:0}}]);
+  slots=[null,gear];
+  assert.equal(command({type:'city-depot-transfer',character:'Leader'},root).empty,true);
+});
