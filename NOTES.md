@@ -1,1 +1,1 @@
-Auto Hunt: confirma saída antecipada por 10 segundos; sem resposta, tenta retomar. Registra a saída e a decisão no diagnóstico.
+Auto Hunt: antes de iniciar ou retomar uma caçada, libera capacidade acima de 90% pelo despacho configurado. Se o despacho falhar, transfere itens marcados da mochila ao depot e confirma a redução do peso antes de continuar.
