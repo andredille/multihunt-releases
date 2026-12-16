@@ -17,7 +17,6 @@ const idle = (overrides = {}) => ({
   hunt: null, huntInfo: null, huntSessionRemainingMs: null,
   ...overrides
 });
-
 test('fim natural prepara reinício', () => {
   const engine = create(); engine.start();
   assert.equal(engine.tick(active(5000), 1000), 'Caçando');
@@ -30,12 +29,31 @@ test('fim natural prepara reinício', () => {
   assert.equal(engine.state, 'Aguardando entrada');
 });
 
-test('saída antecipada pausa e não indica reinício', () => {
+test('saída antecipada aguarda 10 segundos e retoma sem resposta', () => {
   const engine = create(); engine.start();
   assert.equal(engine.tick(active(14398936), 1000), 'Caçando');
-  assert.equal(engine.tick(idle(), 6000), 'Pausado: saída antecipada');
-  assert.equal(engine.tick(idle(), 20000), 'Pausado: saída antecipada');
-  assert.equal(engine.enabled, false);
+  assert.match(engine.tick(idle(), 6000), /Saída antecipada/);
+  assert.equal(engine.pendingExit.remainingMs, 14398936);
+  assert.match(engine.tick(idle(), 15999), /Saída antecipada/);
+  assert.equal(engine.tick(idle(), 16000), 'Pronto para reiniciar');
+  assert.equal(engine.enabled, true);
+  assert.equal(engine.pendingExit, null);
+});
+
+test('usuário informa que não saiu e o motor retoma imediatamente', () => {
+  const engine = create(); engine.start();
+  engine.tick(active(14398936), 1000);
+  engine.tick(idle(), 6000);
+  engine.resumeExit();
+  assert.equal(engine.tick(idle(), 6001), 'Pronto para reiniciar');
+});
+
+test('leitura transitória de saída é cancelada quando a caçada reaparece', () => {
+  const engine = create(); engine.start();
+  engine.tick(active(14398936), 1000);
+  engine.tick(idle(), 6000);
+  assert.equal(engine.tick(active(14390000), 7000), 'Caçando');
+  assert.equal(engine.pendingExit, null);
 });
 
 test('stamina baixa espera recuperação após o fim da caçada', () => {
@@ -85,11 +103,13 @@ test('relatório de sessão de 4 h reinicia Free mesmo sem último contador', ()
   assert.equal(engine.tick(idle({ premium: false, huntReport: report }), 16000), 'Pronto para reiniciar');
 });
 
-test('saída manual não reinicia mesmo perto do limite', () => {
+test('saída manual no jogo pede confirmação e retoma sem resposta', () => {
   const engine = create(); engine.start();
   engine.tick(active(1000), 1000);
   const report = { huntId: hunt.id, reason: 'left', durationMs: 4 * 3600000, endedAt: 5000 };
-  assert.equal(engine.tick(idle({ huntReport: report }), 6000), 'Pausado: caçada encerrada sem término natural');
+  assert.match(engine.tick(idle({ huntReport: report }), 6000), /Saída antecipada/);
+  assert.equal(engine.pendingExit.reportReason, 'left');
+  assert.equal(engine.tick(idle({ huntReport: report }), 16000), 'Pronto para reiniciar');
 });
 
 test('saída natural reinicia quando a janela minimizada atrasa a leitura final', () => {
@@ -113,14 +133,24 @@ test('party sem contador permanece caçando e reinicia após relatório de fim d
   assert.equal(engine.tick(ended, 18000), 'Pronto para reiniciar');
 });
 
-test('relatório de saída manual não reinicia party sem contador', () => {
+test('party reinicia quando a leitura não fornece huntInfo, mas confirma a caçada', () => {
+  const engine = create({ huntId: 'amazon-hunt', tier: 2, partySize: 2 }); engine.start();
+  const current = active(5000, { huntInfo: null, hunt: { id: 'amazon-hunt' } });
+  assert.equal(engine.tick(current, 1000), 'Caçando');
+  assert.equal(engine.tick(idle(), 6000), 'Aguardando motivo do fim da caçada');
+  assert.equal(engine.tick(idle(), 21000), 'Aguardando reinício');
+  assert.equal(engine.tick(idle(), 31000), 'Pronto para reiniciar');
+});
+
+test('relatório de saída manual na party aguarda confirmação', () => {
   const engine = create({ huntId: 'amazon-hunt', tier: 2, partySize: 2 }); engine.start();
   engine.tick(active(null, { huntInfo: { ...hunt, partySize: 2 },
     huntSessionRemainingMs: null }), 1000);
   const left = idle({ huntReport: { huntId: 'amazon-hunt', reason: 'left',
     endedAt: new Date(7000).toISOString() } });
-  assert.equal(engine.tick(left, 8000), 'Pausado: caçada encerrada sem término natural');
-  assert.equal(engine.enabled, false);
+  assert.match(engine.tick(left, 8000), /Saída antecipada/);
+  assert.equal(engine.tick(left, 18000), 'Pronto para reiniciar');
+  assert.equal(engine.enabled, true);
 });
 
 test('relatório antigo não confirma o fim da caçada atual', () => {
@@ -134,7 +164,7 @@ test('relatório antigo não confirma o fim da caçada atual', () => {
 });
 
 const logPath = process.env.MULTIHUNT_DIAGNOSTIC_LOG;
-if (logPath) test('replay do diagnóstico real pausa após saída antecipada', () => {
+if (logPath) test('replay do diagnóstico real aguarda confirmação após saída antecipada', () => {
   const rows = JSON.parse(fs.readFileSync(logPath, 'utf8')).rows;
   assert.ok(rows.length > 0, 'log vazio');
   const engine = create(); engine.start();
@@ -146,7 +176,6 @@ if (logPath) test('replay do diagnóstico real pausa após saída antecipada', (
     huntSessionRemainingMs: row.remainingMs
   }, Date.parse(row.at)));
   assert.ok(states.includes('Caçando'), 'caçada ativa não capturada');
-  assert.ok(states.includes('Pausado: saída antecipada'), 'saída antecipada não capturada');
-  assert.ok(!states.includes('Pronto para reiniciar'));
-  assert.equal(engine.enabled, false);
+  assert.ok(states.some(s=>/Saída antecipada/.test(s)), 'saída antecipada não capturada');
+  assert.equal(engine.enabled, true);
 });
