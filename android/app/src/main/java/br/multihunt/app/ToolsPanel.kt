@@ -40,6 +40,7 @@ class ToolsPanel(private val ctx: Context, private val host: Host) {
         fun reloadAccount(id: String)
         fun navigateAccount(id: String, url: String)
         fun autoHuntActive(active: Boolean)
+        fun openAutoHuntPrompt()
         fun setAwake(id: String, hunting: Boolean)
     }
 
@@ -217,6 +218,7 @@ class ToolsPanel(private val ctx: Context, private val host: Host) {
             main.post { host.navigateAccount(id, url) }
         }
         @JavascriptInterface fun autoHuntActive(active: Boolean) { main.post { host.autoHuntActive(active) } }
+        @JavascriptInterface fun openAutoHuntPrompt() { main.post { host.openAutoHuntPrompt() } }
         @JavascriptInterface fun awake(id: String, hunting: Boolean) { main.post { host.setAwake(id, hunting) } }
         @JavascriptInterface fun notify(title: String, body: String, sound: Boolean) { main.post { notifyAlert(title.take(80), body.take(1500), sound) } }
         @JavascriptInterface fun notifyAcc(title: String, body: String, sound: Boolean, accId: String) { main.post { notifyAlert(title.take(80), body.take(1500), sound, accId.take(64)) } }
