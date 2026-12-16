@@ -157,6 +157,28 @@ function autoHuntPage(command, root = globalThis) {
   const huntReport = call('huntReport')?.report || null;
   const inventory = call('inventory');
   const weapon = inventory?.equipment?.weapon || null;
+  // O jogo usa centésimos de oz tanto para o peso dos itens quanto para stats.capacity.
+  const capacity = inventory && Number(stats.capacity) > 0 ? (() => {
+    const seen = new Set(), all = [
+      ...(Array.isArray(inventory.slots) ? inventory.slots : []),
+      ...(Array.isArray(inventory.satchel) ? inventory.satchel : []),
+      ...Object.values(inventory.equipment || {})
+    ];
+    let used = 0;
+    for (const item of all) {
+      if (!item || item.itemId == null) continue;
+      if (item.uid != null) {
+        const uid = String(item.uid);
+        if (seen.has(uid)) continue;
+        seen.add(uid);
+      }
+      const weight = Number(item.weight), count = Number(item.count ?? 1);
+      if (!Number.isFinite(weight) || !Number.isFinite(count) || weight < 0 || count < 0)
+        return null;
+      used += weight * count;
+    }
+    return { used, max: Number(stats.capacity), ratio: used / Number(stats.capacity) };
+  })() : null;
   const carried = inventory && Array.isArray(inventory.slots) && Array.isArray(inventory.satchel) ? (() => {
     const items = new Map(), seen = new Set();
     const all = [...inventory.slots, ...inventory.satchel, ...Object.values(inventory.equipment || {})];
@@ -219,6 +241,7 @@ function autoHuntPage(command, root = globalThis) {
     training: !!call('inTraining'),
     inCity: !!call('inCity'),
     weapon: weapon ? { name: weapon.name || null, kind: weapon.kind || null } : null,
+    capacity,
     carried,
     dispatch: dispatchMarked instanceof Set ? [...dispatchMarked].map(id => ({
       id, route: dispatchRoutes instanceof Map ? dispatchRoutes.get(id) || 'sell' : 'sell'
@@ -283,9 +306,10 @@ function autoHuntPage(command, root = globalThis) {
     return { ok: true, sent: changes.length };
   }
   if (command?.type === 'dispatch-select') {
-    if (!inHunt || call('dispatchReachable') !== true || command.character !== me.name)
+    const city = command.city === true;
+    if ((city ? (!call('inCity') || inHunt || call('inTraining')) : (!inHunt || call('dispatchReachable') !== true)) || command.character !== me.name)
       return { ok: false, reason: 'Despacho indisponível nesta caçada' };
-    if (Number(dispatchCooldown?.endsAt) > Date.now() || Number(dispatchPreview?.endsAt) > Date.now() || call('quickSellPromptOpen') === true)
+    if ((!city && (Number(dispatchCooldown?.endsAt) > Date.now() || Number(dispatchPreview?.endsAt) > Date.now())) || call('quickSellPromptOpen') === true)
       return { ok: false, reason: 'Despacho em recarga ou confirmação já aberta' };
     const rows = call('quickSellRows');
     if (!Array.isArray(rows) || !(dispatchMarked instanceof Set) || !(dispatchRoutes instanceof Map))
@@ -317,9 +341,42 @@ function autoHuntPage(command, root = globalThis) {
     if (call('quickSellPromptOpen') === true) g.closeQuickSellPrompt();
     return { ok: true };
   }
+  if (command?.type === 'city-depot-transfer') {
+    if (command.character !== me.name || !call('inCity') || inHunt || call('inTraining'))
+      return { ok: false, reason: 'Depot disponível somente com o personagem livre na cidade' };
+    if (!inventory || !Array.isArray(inventory.slots) || !Array.isArray(inventory.satchel) ||
+        !(dispatchMarked instanceof Set) || !dispatchMarked.size)
+      return { ok: false, reason: 'Itens marcados ou mochila indisponíveis para depósito' };
+    const depot = call('depot');
+    if (!Array.isArray(depot)) {
+      if (typeof g.openDepot !== 'function') return { ok: false, reason: 'Depot indisponível' };
+      g.openDepot();
+      return { ok: true, pending: 'opening' };
+    }
+    // A lista de despacho pode estar indisponível justamente quando precisamos do fallback.
+    // Somente os IDs que o usuário marcou para despacho podem ser transferidos.
+    const allowed = dispatchMarked;
+    const equipped = new Set(Object.values(inventory.equipment || {}).filter(x => x?.uid != null).map(x => String(x.uid)));
+    for (const [container, cells] of [['backpack', inventory.slots], ['satchel', inventory.satchel]]) {
+      for (let index = 0; index < cells.length; index++) {
+        const item = cells[index];
+        if (!item || !allowed.has(item.itemId) || item.uid != null && equipped.has(String(item.uid))) continue;
+        const target = item.cumulative === true ? depot.findIndex(x => x?.itemId === item.itemId) : -1;
+        const destination = target >= 0 ? target : depot.findIndex(x => x == null);
+        if (destination < 0) return { ok: false, reason: 'Depot cheio' };
+        if (typeof g.moveItem !== 'function') return { ok: false, reason: 'Transferência para o depot indisponível' };
+        g.moveItem({ container, index }, { container: 'depot', index: destination });
+        return { ok: true, sent: true, itemId: item.itemId,
+          route: dispatchRoutes instanceof Map ? dispatchRoutes.get(item.itemId) || 'sell' : 'sell' };
+      }
+    }
+    return { ok: true, empty: true };
+  }
   if (command?.type === 'dispatch-open' || command?.type === 'dispatch-confirm') {
-    if (!inHunt || call('dispatchReachable') !== true || command.character !== me.name ||
-        Number(dispatchCooldown?.endsAt) > Date.now() || Number(dispatchPreview?.endsAt) > Date.now())
+    const city = command.city === true;
+    if ((city ? (!call('inCity') || inHunt || call('inTraining')) : (!inHunt || call('dispatchReachable') !== true)) ||
+        command.character !== me.name ||
+        (!city && (Number(dispatchCooldown?.endsAt) > Date.now() || Number(dispatchPreview?.endsAt) > Date.now())))
       return { ok: false, reason: 'Despacho não está disponível agora' };
     const selected = Array.isArray(command.selected) ? command.selected : [];
     const marked = call('quickSellItemIds'), routes = call('dispatchRoutes'), rows = call('quickSellRows');
