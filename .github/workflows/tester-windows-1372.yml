@@ -1,0 +1,30 @@
+name: Publicar correção Windows para testadores
+on:
+  push:
+    branches: [codex/windows-buttons-tester-1372]
+permissions:
+  contents: write
+jobs:
+  tester:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir pacote e publicar pré-lançamento
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < VERSION)
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          BUNDLE="files/MultiHunt-$VER.bundle.json"
+          test -f "$BUNDLE"
+          SHA=$(sha256sum "$BUNDLE" | cut -d' ' -f1)
+          node -e "const b=require('./$BUNDLE'); if(b.version!=='$VER'||b.minShell!=='1.1.0'||!b.files['hunt-diagnostics.js']||!b.files['autohunt-controller-v2.js']) process.exit(1)"
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/windows-tester-v$VER"
+          jq -n --arg url "$BASE/MultiHunt-$VER.bundle.json" --arg version "$VER" --arg sha "$SHA" \
+            '{channel:"tester",platform:"windows",version:$version,minShell:"1.1.0",bundleUrl:$url,bundleSha256:$sha}' \
+            > files/manifest-tester.json
+          gh release create "windows-tester-v$VER" "$BUNDLE" files/manifest-tester.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "MultiHunt Windows tester $VER" --notes-file NOTES.md \
+            --prerelease --latest=false
