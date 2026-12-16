@@ -130,6 +130,56 @@
     root.__mhMobileAutoHuntState?.(enabledProfiles().length > 0);
     save(); say(r,reason);
   }
+  function renderExitPrompts() {
+    const pending=[...runs.values()].filter(r=>r.engine.pendingExit);
+    let box=$('ahExitPrompt');
+    if (!pending.length) { box?.remove(); return; }
+    if (!box) {
+      box=document.createElement('div'); box.id='ahExitPrompt';
+      box.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#090c12d9;display:flex;align-items:center;justify-content:center;padding:16px';
+      document.body.appendChild(box);
+      box.onclick=e=>{
+        const button=e.target.closest('button[data-exit-id]'); if (!button) return;
+        const r=runs.get(button.dataset.exitId); if (!r?.engine.pendingExit) return;
+        const choice=button.dataset.choice;
+        if (choice==='manual') telemetry('hunt-exit-decision','off',r,'user_confirmed',0,
+          {remainingMs:r.engine.pendingExit.remainingMs,reportReason:r.engine.pendingExit.reportReason});
+        r.report.event(null,choice==='manual'?'Saída da caçada confirmada pelo usuário; Auto Hunt desligado':'Saída não solicitada; retomando caçada','status');
+        if (choice==='manual') manualOff(profiles().find(p=>p.id===r.profileId));
+        else { r.exitAnswer='user_resume'; r.engine.resumeExit(); void tick(); }
+        renderExitPrompts();
+      };
+    }
+    box.innerHTML=`<div role="alertdialog" aria-modal="true" aria-label="Confirmar saída da caçada" style="background:#1c2230;color:#fff;border:1px solid #e6a23c;border-radius:12px;max-width:480px;width:100%;padding:20px;box-shadow:0 12px 42px #0009;max-height:85vh;overflow:auto">
+      <h2 style="margin:0 0 10px;font-size:20px">Saída antecipada da caçada</h2>
+      ${pending.map(r=>{ const left=Math.max(0,Math.ceil((10000-(Date.now()-r.engine.pendingExit.at))/1000));
+        return `<div style="border-top:1px solid #596170;padding:12px 0"><strong>${esc(r.huntName)}</strong><p style="margin:8px 0">Você pediu para sair da caçada? Sem resposta, o Auto Hunt tentará voltar em ${left} s.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-exit-id="${esc(r.id)}" data-choice="manual">Sim, fui eu · desligar</button><button type="button" data-exit-id="${esc(r.id)}" data-choice="resume">Não · voltar agora</button></div></div>`; }).join('')}
+      <small>Se o jogo impedir a entrada, o Auto Hunt continuará tentando e registrará a falha.</small></div>`;
+  }
+  function trackExitPrompt(r,statuses,snaps) {
+    const pending=r.engine.pendingExit;
+    if (pending && r.exitPromptAt!==pending.at) {
+      r.exitPromptAt=pending.at; r.exitAnswer=null;
+      const characters=r.ids.map((id,i)=>({name:r.names.get(id),hunting:!!snaps[i]?.hunt,
+        staminaMs:snaps[i]?.staminaMs,sessionLeftMs:snaps[i]?.huntSessionRemainingMs,
+        gamePremium:statuses[i]?.premium}));
+      telemetry('hunt-exit-pending','waiting',r,'hunt_end_unconfirmed',0,
+        {remainingMs:pending.remainingMs,reportReason:pending.reportReason,reportEndedAt:pending.reportEndedAt,
+          lastActiveAt:pending.lastActiveAt,characters});
+      r.report.event(null,`Saída antecipada de ${r.huntName}; aguardando confirmação por 10 segundos`,'warning');
+      root.__mhOpenHuntExitPrompt?.();
+      if (typeof Chars!=='undefined') Chars.pushAlert(null,'autohunt',`Auto Hunt: ${r.huntName} saiu antes do previsto. Confirme em 10 segundos se foi você.`,true);
+    } else if (!pending && r.exitPromptAt) {
+      const decision=snaps[0]?.hunt?'hunt_returned':r.exitAnswer||
+        (statuses[0]?.huntReport?.reason==='session'?'game_report':'timeout_resume');
+      telemetry('hunt-exit-decision',snaps[0]?.hunt?'running':'recovering',r,decision);
+      r.report.event(null,decision==='hunt_returned'?'Caçada continuou; aviso cancelado':
+        decision==='game_report'?'Fim da caçada confirmado pelo jogo':'Sem confirmação de saída; retomando caçada','status');
+      r.exitPromptAt=0; r.exitAnswer=null;
+    }
+    renderExitPrompts();
+  }
   function manualOff(p) {
     for (const r of profileRuns(p)) stop(r,'Parado pelo usuário');
     cfg.autoHuntEnabledProfiles=enabledProfiles().filter(id=>id!==p.id);
@@ -873,6 +923,7 @@
       }
       if (r.started) {
         const state=r.engine.tick({...leader,premium:statuses[0].premium,huntReport:ending});
+        trackExitPrompt(r,statuses,snaps);
         if (!r.engine.enabled) { stop(r,state); return; }
         if (!leader.hunt && r.goal==='bestiary' && r.bestCheckedStartAt!==r.lastStartAt &&
             ['Descansando','Aguardando reinício','Pronto para reiniciar'].includes(state)) {
@@ -1004,7 +1055,7 @@
     $('ahExport').onclick=()=>{ const r=selectedRun(), data=r?.report.view()||cfg.autoHuntLastReports?.[selectedRunId]; if (!data) return;
       const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})), a=document.createElement('a');
       a.href=url; a.download=`multihunt-autohunt-${current().id}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); };
-      profiles(); fill(); setInterval(tick,2500); setInterval(renderStatus,1000);
+      profiles(); fill(); setInterval(tick,2500); setInterval(renderStatus,1000); setInterval(renderExitPrompts,1000);
       root.__mhMobileAutoHuntState?.(enabledProfiles().length>0);
       root.AutoHuntTelemetry?.loginChanged();
       if (persistentRecovery) setInterval(()=>{

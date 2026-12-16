@@ -3,7 +3,8 @@
 (function (root) {
   const ALLOWED = new Set(['started','stopped','resumed','hunt-start','hunt-end','bridge-lost',
     'bridge-restored','account-lost','account-restored','retry','attention','training','heartbeat',
-    'snapshot','dispatch-request','dispatch-accepted','dispatch-deferred','hunt-enter','hunt-exit']);
+    'snapshot','dispatch-request','dispatch-accepted','dispatch-deferred','hunt-enter','hunt-exit',
+    'hunt-exit-pending','hunt-exit-decision']);
   const STATES = new Set(['running','recovering','attention','waiting','off']);
   const RICH = new Set(['snapshot','dispatch-request','dispatch-accepted','dispatch-deferred','hunt-enter','hunt-exit']);
   let busy = false, nextAt = 0, blocked = false, richEnabled = false;
@@ -40,6 +41,12 @@
       attempt: Math.max(0, Math.min(1000, Number(detail.attempt) || 0)) };
     if (Array.isArray(detail.characters)) row.characters = detail.characters.slice(0, 30).map(character);
     if (detail.character) row.character = character(detail.character);
+    if (event === 'hunt-exit-pending' || event === 'hunt-exit-decision') {
+      row.remainingMs = number(detail.remainingMs);
+      row.reportReason = clean(detail.reportReason, 30);
+      row.reportEndedAt = label(detail.reportEndedAt, 40);
+      row.lastActiveAt = number(detail.lastActiveAt);
+    }
     const list = queue();
     if (event === 'heartbeat' && list.some(x => x.event === 'heartbeat' && x.profileId === row.profileId)) return;
     if (event === 'snapshot') {

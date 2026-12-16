@@ -33,4 +33,3 @@ test('treino só começa abaixo de 30 minutos e a caçada volta quando a stamina
   assert.equal(engine.tick(character(30 * MINUTE, false, 'stamina'), 3000), 'Aguardando reinício');
   assert.equal(engine.tick(character(30 * MINUTE, false, 'stamina'), 13000), 'Pronto para reiniciar');
 });
-

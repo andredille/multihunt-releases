@@ -331,7 +331,17 @@ function applyLayout() {
   applyAudio();
   applyLite();
   applyFps(inGrid, thumbs);
-  if (typeof Chars !== 'undefined' && Lic.pro) Chars.renderSide();
+  if (typeof Chars !== 'undefined' && Lic.pro) {
+    try { Chars.renderSide(); }
+    catch (e) {
+      if (!window.__mhSideRenderFailed) {
+        window.__mhSideRenderFailed = true;
+        window.__mhStartupWarning = 'sideInfo';
+        window.api.reportError({ kind: 'side-panel', message: `Falha no resumo lateral: ${e?.message || e}`,
+          stack: e?.stack || null });
+      }
+    }
+  }
 }
 
 // ------------------------------------------------------------------ tela limpa (só o jogo)
@@ -911,9 +921,26 @@ document.addEventListener('click', (e) => {
   window.api.setErrorReports(cfg.ui.errorReports !== false);
   enforceLimits();
   bindUi();
-  cfg.accounts.forEach(createPane);
-  applyLayout();
-  save();
+  // Um erro em uma aba ou no resumo lateral não deve impedir os outros módulos
+  // (Auto Hunt, caçada, leilão e contas) de receberem o evento app-ready.
+  for (const account of cfg.accounts) {
+    try { createPane(account); }
+    catch (e) {
+      window.api.reportError({ kind: 'startup', message: `Falha ao abrir aba: ${e?.message || e}`,
+        stack: e?.stack || null, context: { stage: 'createPane' } });
+    }
+  }
+  try { applyLayout(); }
+  catch (e) {
+    window.__mhStartupWarning = 'layout';
+    window.api.reportError({ kind: 'startup', message: `Falha no layout: ${e?.message || e}`,
+      stack: e?.stack || null, context: { stage: 'applyLayout' } });
+  }
+  try { save(); }
+  catch (e) {
+    window.api.reportError({ kind: 'startup', message: `Falha ao salvar configuração: ${e?.message || e}`,
+      stack: e?.stack || null, context: { stage: 'save' } });
+  }
   window.appReady = true;
   window.dispatchEvent(new Event('app-ready'));
 })();
