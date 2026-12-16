@@ -464,7 +464,7 @@
       bestiaryHunts:(p.bestiaryHunts||[]).slice(), tuneAttacks:!!p.tuneAttacks, autoDispatch:p.autoDispatch!==false,
       bestCheckedStartAt:null, bestSelected:already, bestTargets:new Map(), bestCheckAt:0, bestLeaveAt:0,
       attackKey:null, attackDone:new Set(), attackPending:new Map(),
-      statusTimeouts:new Set(), inventoryWarning:new Map(), dispatchRuns:new Map(), membership:new Map(),
+      statusTimeouts:new Set(), inventoryWarning:new Map(), dispatchRuns:new Map(), cityDispatchRuns:new Map(), membership:new Map(),
       trainingStopAt:new Map(), trainingStopSince:new Map(), trainingStopAlerted:new Set(),
       reconnectSince:0, reconnectAt:new Map(), reconnectNavigateAt:new Map(), message:'Preparando caçada…' };
     for (const id of ids) if (snap(id)) r.report.record(personKey(id,names.get(id)), snap(id));
@@ -625,7 +625,7 @@
     r.tier=r.stage?(p.mode==='solo'?plan.altTier:p.altTier):(p.mode==='solo'?plan.tier:p.tier);
     r.huntName=(catalogs.get(r.leaderId)||[]).find(h=>h.id===r.huntId)?.name||r.huntId;
     r.engine.stop('Troca de personagem'); r.engine=root.createAutoHuntEngine({huntId:r.huntId,tier:r.tier,partySize:r.ids.length}); r.engine.start();
-    r.started=false; r.seenActive=false; r.adopting=false; r.lastStartAt=0; r.inviteAt.clear(); r.inviteTries.clear(); r.following.clear(); r.dispatchRuns.clear();
+    r.started=false; r.seenActive=false; r.adopting=false; r.lastStartAt=0; r.inviteAt.clear(); r.inviteTries.clear(); r.following.clear(); r.dispatchRuns.clear(); r.cityDispatchRuns.clear();
     r.bestSelected=false; r.bestCheckedStartAt=null; r.bestTargets.clear(); r.bestCheckAt=0;
     r.bestLeaveAt=0; r.attackKey=null; r.attackDone.clear(); r.attackPending.clear();
     r.justSwitched=true;
@@ -797,6 +797,101 @@
     }
     return false;
   }
+  async function handleCityCapacity(r, statuses) {
+    for (let i=0;i<r.ids.length;i++) {
+      const id=r.ids[i], status=statuses[i], cap=status.capacity, now=Date.now();
+      const key=personKey(id,r.names.get(id));
+      if (!cap || !Number.isFinite(cap.ratio)) {
+        if (status.huntReport?.reason==='capacity') {
+          say(r,`${r.names.get(id)}: capacidade indisponível; aguardando leitura para liberar espaço`);
+          return true;
+        }
+        continue;
+      }
+      let d=r.cityDispatchRuns.get(id);
+      if (cap.ratio<=0.9) {
+        if (d?.phase) {
+          r.report.event(key,`${r.names.get(id)}: capacidade liberada (${Math.round(cap.ratio*100)}% ocupada)`,'dispatch');
+          telemetry('dispatch-accepted','waiting',r,'city_capacity',0,
+            {character:diagnosticCharacter(r,id,now,r.report.view())});
+        }
+        r.cityDispatchRuns.delete(id);
+        continue;
+      }
+      if (!d) { d={phase:null,mode:'dispatch',at:0,nextAt:0,beforeUsed:cap.used,selected:[],warning:null}; r.cityDispatchRuns.set(id,d); }
+      const warn=reason=>{
+        if (d.warning!==reason) {
+          d.warning=reason;
+          r.report.event(key,`${r.names.get(id)}: capacidade ${Math.round(cap.ratio*100)}%; ${reason}`,'warning');
+          telemetry('dispatch-deferred','waiting',r,'city_capacity',0,
+            {character:diagnosticCharacter(r,id,Date.now(),r.report.view())});
+          if (typeof Chars!=='undefined') Chars.pushAlert(null,'autohunt',
+            `Auto Hunt: ${r.names.get(id)} precisa liberar capacidade. ${reason}`,true);
+        }
+        say(r,`${r.names.get(id)}: ${reason}`);
+      };
+      const defer=reason=>{ d.phase=null; d.nextAt=Date.now()+5*60000; warn(reason); };
+      if (!r.autoDispatch) { warn('despacho automático desativado'); return true; }
+      if (!status.inCity || status.inHunt) { warn('aguardando chegar à cidade para liberar capacidade'); return true; }
+      if (d.phase==='verify') {
+        if (cap.used<d.beforeUsed) {
+          r.report.event(key,`${r.names.get(id)}: ${d.mode==='depot'?'transferência ao depot':'despacho'} confirmado pela redução do peso`,'dispatch');
+          telemetry('dispatch-accepted','waiting',r,d.mode==='depot'?'depot_fallback':'city_capacity',0,
+            {character:diagnosticCharacter(r,id,now,r.report.view())});
+          d.phase=null; d.nextAt=now; d.warning=null;
+          if (cap.ratio>0.9) { say(r,`${r.names.get(id)}: liberando mais capacidade`); return true; }
+          continue;
+        }
+        if (now-d.at<=20000) { say(r,`${r.names.get(id)}: aguardando confirmação do ${d.mode==='depot'?'depot':'despacho'}`); return true; }
+        if (d.mode==='dispatch') {
+          await game(id,{type:'dispatch-cancel',character:r.names.get(id)});
+          d.mode='depot'; d.phase=null; d.nextAt=now;
+        }
+        else defer('transferência ao depot não foi confirmada pelo jogo');
+        return true;
+      }
+      if (now<d.nextAt) { say(r,`${r.names.get(id)}: capacidade alta; nova tentativa de liberação programada`); return true; }
+      if (d.mode==='depot') {
+        const out=await game(id,{type:'city-depot-transfer',character:r.names.get(id)});
+        if (!out.ok || out.empty) { defer(out.reason||'nenhum item marcado pode ser depositado'); return true; }
+        if (out.pending) {
+          if (d.phase!=='opening') { d.phase='opening'; d.at=now; }
+          if (now-d.at>20000) defer('o depot não abriu em 20 segundos');
+          else say(r,`${r.names.get(id)}: abrindo depot`);
+          return true;
+        }
+        d.beforeUsed=cap.used; d.phase='verify'; d.at=Date.now();
+        r.report.event(key,`${r.names.get(id)}: transferência do item ${out.itemId} ao depot solicitada${out.route==='sell'?' (rota de venda, fallback sem venda)':''}`,'dispatch');
+        telemetry('dispatch-request','waiting',r,'depot_fallback',0,
+          {character:diagnosticCharacter(r,id,Date.now(),r.report.view())});
+        say(r,`${r.names.get(id)}: transferindo loot ao depot`); return true;
+      }
+      if (!d.phase) {
+        const out=await game(id,{type:'dispatch-select',city:true,character:r.names.get(id)});
+        if (!out.ok || out.empty) { d.mode='depot'; d.nextAt=now; say(r,`${r.names.get(id)}: despacho indisponível; tentando depot`); return true; }
+        d.selected=out.selected; d.phase='open'; d.at=now;
+        say(r,`${r.names.get(id)}: preparando despacho na cidade`); return true;
+      }
+      if (d.phase==='open') {
+        const out=await game(id,{type:'dispatch-open',city:true,character:r.names.get(id),selected:d.selected});
+        if (!out.ok) { d.mode='depot'; d.phase=null; say(r,`${r.names.get(id)}: tentando depot após falha do despacho`); return true; }
+        d.phase='confirm'; d.at=Date.now(); return true;
+      }
+      if (d.phase==='confirm') {
+        const out=await game(id,{type:'dispatch-confirm',city:true,character:r.names.get(id),selected:d.selected});
+        if (!out.ok) {
+          await game(id,{type:'dispatch-cancel',character:r.names.get(id)});
+          d.mode='depot'; d.phase=null; say(r,`${r.names.get(id)}: tentando depot após falha da confirmação`); return true;
+        }
+        d.beforeUsed=cap.used; d.phase='verify'; d.at=Date.now();
+        r.report.event(key,`${r.names.get(id)}: despacho na cidade solicitado ao jogo`,'dispatch');
+        telemetry('dispatch-request','waiting',r,'city_capacity',0,
+          {character:diagnosticCharacter(r,id,Date.now(),r.report.view())});
+        say(r,`${r.names.get(id)}: aguardando despacho do loot`); return true;
+      }
+    }
+    return false;
+  }
   async function runOne(r) {
     if (!runs.has(r.id)) return;
     try {
@@ -944,6 +1039,7 @@
         if (!await selectBestiary(r) || !runs.has(r.id)) return;
       }
       if (snaps.some(s=>s.staminaMs<r.engine.settings.minimum*60000)) { if (await stamina(r,snaps,statuses)) return; say(r,'Aguardando stamina mínima'); return; }
+      if (await handleCityCapacity(r,statuses) || !runs.has(r.id)) return;
       if (!await prepareAttacks(r) || !runs.has(r.id)) return;
       if (!await partyCoordinator.prepare(r,statuses)||!runs.has(r.id)) return;
       const out=await game(r.leaderId,{type:'start-hunt',huntId:r.huntId,tier:r.tier,withTeam:!!r.followers.length,memberNames:r.followers.map(id=>r.names.get(id))});
