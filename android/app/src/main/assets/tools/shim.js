@@ -7,6 +7,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const COLORS = ['#f0a63a', '#e25555', '#4cc38a', '#4aa3f0', '#a67cf0', '#f06fb4', '#3fd0d0', '#c9d14a'];
 const N = window.MHNative; // interface do app (Kotlin)
+window.__mhOpenHuntExitPrompt = () => N.openAutoHuntPrompt();
 window.__mhCanSync = () => N.loggedIn();
 
 window.addEventListener('error', (e) => { try { N.log('erro: ' + e.message + ' @' + e.filename + ':' + e.lineno); } catch {} });

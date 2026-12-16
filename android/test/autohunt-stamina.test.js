@@ -33,3 +33,13 @@ test('treino só começa abaixo de 30 minutos e a caçada volta quando a stamina
   assert.equal(engine.tick(character(30 * MINUTE, false, 'stamina'), 3000), 'Aguardando reinício');
   assert.equal(engine.tick(character(30 * MINUTE, false, 'stamina'), 13000), 'Pronto para reiniciar');
 });
+
+test('saída antecipada abre confirmação e retoma após 10 segundos', () => {
+  const engine = createEngine({ huntId: 'free-hunt' });
+  engine.start();
+  const hunting = { ...character(4 * HOUR), huntSessionRemainingMs: 3 * HOUR };
+  engine.tick(hunting, 1000);
+  assert.match(engine.tick(character(4 * HOUR, false), 2000), /Saída antecipada/);
+  assert.equal(engine.pendingExit.remainingMs, 3 * HOUR);
+  assert.equal(engine.tick(character(4 * HOUR, false), 12000), 'Pronto para reiniciar');
+});

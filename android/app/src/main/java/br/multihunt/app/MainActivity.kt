@@ -261,6 +261,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
         autoHuntActive = active
         applySystemFlags()
     }
+    override fun openAutoHuntPrompt() { showTools(true, "autohunt") }
 
     // ------------------------------------------------------------------ desempenho e memória
     private val hunting = HashMap<String, Boolean>()

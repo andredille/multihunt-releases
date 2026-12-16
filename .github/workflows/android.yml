@@ -74,7 +74,7 @@ jobs:
           [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION inválida: $VER"; exit 1; }
           cp ../NOTES.md app/src/main/assets/whats-new.txt
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease -PmhVersion="$VER"
+          ./gradlew --no-daemon assembleRelease -PmhVersion="$VER" -PmhTester=true
           mkdir -p ../files
           cp app/build/outputs/apk/release/app-release.apk "../files/MultiHunt-$VER.apk"
           ls -l ../files
