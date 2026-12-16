@@ -1,1 +1,1 @@
-MultiHunt Linux tester 1.2.37.1: após o limite de 4 horas da sessão grátis, o Auto Hunt volta à mesma caçada quando todos os personagens têm pelo menos 30 minutos de stamina. Alternar personagem ou treinar online só começa abaixo de 30 minutos. Ao recuperar stamina suficiente, o Auto Hunt tenta encerrar o treino e retomar a caçada.
+Auto Hunt: confirma saída antecipada por 10 segundos; sem resposta, tenta retomar. Registra a saída e a decisão no diagnóstico.
