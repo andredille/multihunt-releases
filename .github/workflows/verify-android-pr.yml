@@ -15,7 +15,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - run: node --test android/test/rare-drop-observer.test.js
+      - run: node --test android/test/*.test.js
       - name: Compilar APK de teste
         working-directory: android
         run: |

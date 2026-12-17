@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com">
+  <title>MultiHunt Remoto</title>
+  <link rel="stylesheet" href="remote.css">
+</head>
+<body>
+  <header><strong>🖥 MultiHunt Remoto</strong><span id="status" role="status">Desconectado</span></header>
+  <section id="connect">
+    <p>No MultiHunt do computador, abra <b>Remoto</b>, ative o acesso e copie o código de conexão.</p>
+    <label for="code">Código de conexão</label>
+    <input id="code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole o código aqui">
+    <button id="connectButton">Conectar</button>
+    <p class="hint">O computador precisa continuar ligado. O código muda sempre que o acesso remoto é reativado.</p>
+  </section>
+  <section id="viewer" hidden>
+    <div class="toolbar"><select id="accounts" aria-label="Conta do jogo"></select><span id="mode">Só visualização</span></div>
+    <div id="screenBox"><img id="screen" alt="Tela da conta selecionada"></div>
+    <div class="controls">
+      <button id="scrollUp" type="button">Rolar ↑</button>
+      <button id="scrollDown" type="button">Rolar ↓</button>
+      <button id="disconnect" type="button">Desconectar</button>
+    </div>
+    <div class="textControl"><input id="text" type="text" placeholder="Texto para o campo em foco"><button id="sendText">Enviar</button></div>
+    <p class="hint">Toque para clicar. Arraste para mover itens no jogo. O dono do computador pode retirar o controle a qualquer momento.</p>
+  </section>
+  <script src="peerjs.min.js"></script>
+  <script src="remote.js"></script>
+</body>
+</html>
