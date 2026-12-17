@@ -299,6 +299,14 @@ async function drops(action, extra) {
   } catch { return { error: 'sem conexão' }; }
 }
 
+async function rareDrops(rows) {
+  if (state.status !== 'in' || !auth?.license) return { status: 401, data: {} };
+  try {
+    return await call('/api/app/rare-drops', { license: auth.license,
+      drops: Array.isArray(rows) ? rows.slice(0, 20) : [] }, 15000);
+  } catch { return { status: 0, data: {} }; }
+}
+
 /** Consultas de leitura à biblioteca de itens, leilão e caçadas do site. */
 async function library(action, extra) {
   if (!auth) return { error: 'sem conta', status: 401 };
@@ -347,7 +355,7 @@ async function start() {
 }
 
 module.exports = {
-  start, login, signup, logout, premium, refresh, huntSamples, huntStats, backup, restore, errorReport, telegram, auction, drops, library, referrals, syncStatus, syncCatalog, autoHuntLog,
+  start, login, signup, logout, premium, refresh, huntSamples, huntStats, backup, restore, errorReport, telegram, auction, drops, rareDrops, library, referrals, syncStatus, syncCatalog, autoHuntLog,
   state: publicState,
   onChange: (fn) => { listeners.push(fn); },
   site: API
