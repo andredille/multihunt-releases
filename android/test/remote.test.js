@@ -44,7 +44,8 @@ test('celular prova o código sem transmiti-lo ao computador', async () => {
   const conn = peers[0].connection;
   const nonce = 'c'.repeat(48);
   await conn.emit('data', { t: 'challenge', nonce });
-  await new Promise(setImmediate);
+  for (let i = 0; i < 50 && !conn.sent.some(x => x.t === 'auth'); i++)
+    await new Promise(resolve => setTimeout(resolve, 10));
   const auth = conn.sent.find(x => x.t === 'auth');
   assert.ok(auth);
   assert.equal(JSON.stringify(auth).includes('b'.repeat(48)), false);
