@@ -1370,6 +1370,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
         val menu = m.menu
         menu.add(0, 1, 0, "Nova conta")
         menu.add(0, 19, 0, "⚔ Auto Hunt")
+        menu.add(0, 22, 0, "🖥 MultiHunt Remoto")
         menu.add(0, 2, 1, "Novo grupo")
         menu.add(0, 3, 2, "Grade mostra todas as contas").setCheckable(true).isChecked = state.gridAll
         menu.add(0, 17, 3, "Contas na grade…")
@@ -1393,6 +1394,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
             when (item.itemId) {
                 1 -> accountDialog(null, null)
                 19 -> showTools(true, "autohunt")
+                22 -> startActivity(Intent(this, RemoteActivity::class.java))
                 2 -> groupDialog(null)
                 3 -> { state.gridAll = !state.gridAll; refreshAll(); save() }
                 4 -> columnsDialog()

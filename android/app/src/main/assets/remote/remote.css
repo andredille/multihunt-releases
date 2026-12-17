@@ -1,0 +1,24 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #14161c; color: #e6e8ee; font: 15px system-ui, sans-serif; }
+header { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px; background: #252935; }
+header span { font-size: 12px; color: #f0a63a; text-align: right; }
+section { padding: 16px; }
+p { line-height: 1.45; }
+label { display: block; margin: 10px 0 6px; }
+input, select, button { font: inherit; border-radius: 8px; min-height: 43px; }
+input, select { border: 1px solid #555e70; background: #111319; color: #fff; padding: 8px; }
+#code { width: 100%; }
+button { border: 1px solid #8b6732; background: #f0a63a; color: #191919; padding: 7px 12px; font-weight: 600; }
+#connectButton { width: 100%; margin-top: 12px; }
+.hint { color: #9da5b4; font-size: 12px; }
+#viewer { padding: 0; }
+.toolbar { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px; }
+#accounts { min-width: 60%; }
+#mode { font-size: 12px; color: #9da5b4; }
+#screenBox { height: min(68vh, 760px); background: #06070a; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#screen { display: block; max-width: 100%; max-height: 100%; object-fit: contain; touch-action: none; user-select: none; }
+.controls, .textControl { display: flex; gap: 7px; padding: 8px; }
+.controls button { flex: 1; }
+.textControl input { flex: 1; min-width: 0; }
+#viewer .hint { margin: 0 10px 14px; }
+[hidden] { display: none !important; }
