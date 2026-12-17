@@ -23,6 +23,7 @@ jobs:
           [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           cd linux
           npm ci
+          npm run test:autohunt
           npm run bundle
           npm run dist:linux
           test -f "dist/MultiHunt-$VER.bundle.json"
@@ -60,6 +61,25 @@ jobs:
           VER=$(tr -d '[:space:]' < VERSION)
           gh release create "linux-v$VER" files/* --repo "$GITHUB_REPOSITORY" --target main \
             --title "MultiHunt Linux $VER" --notes-file NOTES.md --latest=false
+      - name: Avisar o site
+        env:
+          HOOK_SECRET: ${{ secrets.RELEASE_HOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$HOOK_SECRET"
+          VER=$(tr -d '[:space:]' < VERSION)
+          SHELL_VER=$(tr -d '[:space:]' < SHELL_VERSION)
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/linux-v$VER"
+          BUNDLE="files/MultiHunt-$VER.bundle.json"
+          ZIP="files/MultiHunt-Linux-x64.zip"
+          jq -n --arg v "$VER" --arg sv "$SHELL_VER" --arg ms '1.1.0' --rawfile notes NOTES.md \
+            --arg bu "$BASE/MultiHunt-$VER.bundle.json" \
+            --arg bs "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" --argjson bz "$(stat -c%s "$BUNDLE")" \
+            --arg zu "$BASE/MultiHunt-Linux-x64.zip" \
+            --arg zs "$(sha256sum "$ZIP" | cut -d' ' -f1)" --argjson zz "$(stat -c%s "$ZIP")" \
+            '{platform:"linux",version:$v,shellVersion:$sv,minShell:$ms,notes:$notes,bundleUrl:$bu,bundleSha256:$bs,bundleSize:$bz,zipUrl:$zu,zipSha256:$zs,zipSize:$zz}' > payload.json
+          curl -fsS -X POST 'https://multihunt.lovable.app/api/webhooks/release' \
+            -H "authorization: Bearer $HOOK_SECRET" -H 'content-type: application/json' --data @payload.json
       - name: Guardar artefatos de teste
         if: ${{ hashFiles('DRY_RUN') != '' }}
         uses: actions/upload-artifact@v4
