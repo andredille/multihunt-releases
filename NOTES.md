@@ -1,3 +1,10 @@
-Auto Hunt: antes de iniciar ou retomar uma caçada, libera capacidade acima de 90% pelo despacho configurado. Se o despacho falhar, transfere itens marcados da mochila ao depot e confirma a redução do peso antes de continuar.
+MultiHunt 1.2.39.1 — novidades reunidas do ciclo tester
 
-Drops raros: o aplicativo agora registra em segundo plano os avisos mundiais de bosses do Huntera para o histórico e os rankings do site. Uma mesma notificação vista por várias contas é registrada uma vez.
+1.2.38.1 — Saída antecipada da caçada
+O Auto Hunt pergunta por 10 segundos se você pediu a saída. Se confirmar, interrompe a configuração. Se responder que não ou não responder, tenta voltar à caçada. Registra a saída, o motivo e a decisão no diagnóstico.
+
+1.2.38.2 — Capacidade e loot
+Antes de iniciar ou retomar uma caçada, ou após voltar à cidade por falta de capacidade, verifica se mais de 90% da capacidade está ocupada. Tenta despachar os itens marcados conforme os destinos configurados para venda, depot ou guild. Se o despacho estiver indisponível, tenta mover os itens marcados da mochila para o depot. Confirma que a capacidade foi liberada antes de continuar.
+
+1.2.38.3 — Drops raros de bosses
+Registra em segundo plano os avisos mundiais de drops raros do Huntera, com personagem, boss, item e horário. Envia ao site para o histórico e os rankings, evitando duplicatas quando várias contas veem o mesmo aviso.
