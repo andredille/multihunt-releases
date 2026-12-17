@@ -74,6 +74,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
     private lateinit var btnTools: Button
     private val heads = HashMap<String, String>()
     private val licenseListener: () -> Unit = { onLicense() }
+    private val rareDropSync = RareDropSync { panes.values.mapNotNull { it.web } }
 
     /** Um "painel" por conta: cabeçalho (visível na grade) + WebView. */
     private inner class Pane(val accountId: String) {
@@ -337,6 +338,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
         if (License.plan.pro) ensureTools()
         handler.removeCallbacks(watchdog)
         handler.postDelayed(watchdog, 30_000)
+        rareDropSync.start()
         askBatteryOnce()
         handler.postDelayed({ warnManyAccounts() }, 4000)
         handler.postDelayed({ if (started && !isFinishing) showTutorialOnce() }, 6000)
@@ -345,6 +347,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
     private fun stopApp() {
         if (!started) return
         started = false
+        rareDropSync.stop()
         dropTools()
         panes.keys.toList().forEach { destroyPane(it) }
         KeepAliveService.stop(this)
@@ -632,6 +635,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
     }
 
     override fun onDestroy() {
+        rareDropSync.stop()
         License.offChange(licenseListener)
         tools?.destroy(); tools = null
         if (isFinishing) {
