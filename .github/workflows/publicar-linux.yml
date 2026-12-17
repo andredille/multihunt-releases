@@ -24,6 +24,7 @@ jobs:
           cd linux
           npm ci
           npm run test:autohunt
+          node --test test/remote.test.js
           npm run bundle
           npm run dist:linux
           test -f "dist/MultiHunt-$VER.bundle.json"
