@@ -34,6 +34,7 @@
       control = !!msg.control;
       selected = String(msg.selected || '');
       el('mode').textContent = control ? 'Controle permitido' : 'Só visualização';
+      for (const id of ['scrollUp', 'scrollDown', 'text', 'sendText']) el(id).disabled = !control;
       el('connect').hidden = true; el('viewer').hidden = false;
       const list = el('accounts'); list.replaceChildren();
       for (const account of Array.isArray(msg.accounts) ? msg.accounts : []) {
