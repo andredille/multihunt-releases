@@ -1,4 +1,4 @@
-MultiHunt 1.2.39.1 — novidades reunidas do ciclo tester
+MultiHunt 1.2.39.2 — novidades reunidas do ciclo tester
 
 1.2.38.1 — Saída antecipada da caçada
 O Auto Hunt pergunta por 10 segundos se você pediu a saída. Se confirmar, interrompe a configuração. Se responder que não ou não responder, tenta voltar à caçada. Registra a saída, o motivo e a decisão no diagnóstico.
@@ -8,3 +8,9 @@ Antes de iniciar ou retomar uma caçada, ou após voltar à cidade por falta de 
 
 1.2.38.3 — Drops raros de bosses
 Registra em segundo plano os avisos mundiais de drops raros do Huntera, com personagem, boss, item e horário. Envia ao site para o histórico e os rankings, evitando duplicatas quando várias contas veem o mesmo aviso.
+
+1.2.39.1 — Novidades completas
+A janela Novidades reúne as mudanças do ciclo tester e mostra o mesmo texto publicado com a atualização.
+
+1.2.39.2 — MultiHunt Remoto (teste)
+No computador, ative Remoto para gerar um código temporário. No Android, abra MultiHunt Remoto, informe o código e veja as abas do Huntera. Toques e arrastar só ficam disponíveis quando o computador permite controle. Desativar o acesso encerra a conexão.
