@@ -16,7 +16,7 @@
     "dist:linux": "electron-builder --linux zip --x64",
     "dist:linux:appimage": "electron-builder --linux AppImage --x64",
     "dist:mac": "electron-builder --mac dmg zip --x64 --arm64",
-    "bundle": "node scripts/bundle.js"
+    "bundle": "node scripts/embed-news.cjs && node scripts/bundle.js"
   },
   "devDependencies": {
     "@electron/fuses": "^1.8.0",

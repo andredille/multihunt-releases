@@ -1,5 +1,5 @@
 'use strict';
-// O texto acompanha o pacote instalado e pode ser consultado novamente no botão ✨.
+// O texto vem de NOTES.md e acompanha o pacote instalado.
 (function () {
   function open() { document.getElementById('newsPanel').hidden = false; }
   function close() { document.getElementById('newsPanel').hidden = true; }
@@ -13,6 +13,7 @@
     const info = await window.api.appInfo().catch(() => null);
     const version = info?.version || 'atual';
     document.getElementById('newsTitle').textContent = `Novidades · ${version}`;
+    document.getElementById('newsBody').textContent = window.MULTIHUNT_RELEASE_NOTES || 'Correções e melhorias desta versão.';
     if (cfg.ui.newsSeenVersion === version) return;
     cfg.ui.newsSeenVersion = version;
     save();
