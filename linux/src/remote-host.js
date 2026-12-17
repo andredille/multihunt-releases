@@ -19,7 +19,10 @@
 
   let peer = null, secret = null, peerId = '', connection = null, selected = '', enabled = false;
   let control = false, busy = false, frameId = 0, lastSeen = 0, failures = [], lockedUntil = 0;
-  const status = text => { $r('remoteStatus').textContent = text; };
+  const status = text => {
+    $r('remoteStatus').textContent = text;
+    $r('remoteButton').textContent = enabled ? (control ? '🔴 Remoto' : '🟢 Remoto') : '🖥 Remoto';
+  };
   const getAccounts = () => (typeof cfg !== 'undefined' && cfg?.accounts || [])
     .filter(a => !a.suspended && panes.get(a.id)?.wv?.getWebContentsId)
     .map(a => ({ id: a.id, name: String(a.name || 'Conta').slice(0, 60) }));
@@ -121,6 +124,7 @@
       control = enabled && e.target.checked;
       await window.api.remote.enable({ enabled, control });
       if (connection?.open) send({ t: 'ready', accounts: getAccounts(), selected, control });
+      status(connection?.open ? 'Celular conectado' : 'Pronto — aguardando o celular');
     };
     $r('remoteCopy').onclick = () => window.api.copyText($r('remoteCode').textContent);
     window.api.lic.onChange(st => { if (st.status !== 'in') stop(); });
