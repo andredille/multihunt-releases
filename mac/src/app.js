@@ -171,7 +171,9 @@ function createPane(a) {
       p.fps = null;
       p.clean = null; // a página recarregou: a tela limpa precisa ser aplicada de novo
       p.domReady = true;
-      wv.executeJavaScript(GAME_START_JS).then(() => applyFps()).catch(() => {});
+      wv.executeJavaScript(GAME_START_JS)
+        .then(() => wv.executeJavaScript(RARE_DROP_START_JS))
+        .then(() => applyFps()).catch(() => {});
       applyAudio();
       applyLite();
       applyLayout();
