@@ -4,10 +4,10 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const version = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim();
-if (version !== '1.2.39.1') throw new Error('Versão tester inválida');
-const bundle = JSON.parse(fs.readFileSync(path.join(root, 'files', 'MultiHunt-1.2.38.3.bundle.json'), 'utf8'));
-if (bundle.version !== '1.2.38.3') throw new Error('Pacote base inesperado');
-for (const name of ['app.js', 'main.js', 'preload.js', 'license.js', 'index.html', 'rare-drop-sync.js', 'news.js']) {
+if (version !== '1.2.39.2') throw new Error('Versão tester inválida');
+const bundle = JSON.parse(fs.readFileSync(path.join(root, 'files', 'MultiHunt-1.2.39.1.bundle.json'), 'utf8'));
+if (bundle.version !== '1.2.39.1') throw new Error('Pacote base inesperado');
+for (const name of ['main.js', 'preload.js', 'index.html', 'remote-host.js', 'remote.css', 'peerjs.min.js', 'peerjs.LICENSE']) {
   bundle.files[name] = fs.readFileSync(path.join(__dirname, 'src', name)).toString('base64');
 }
 const notes = fs.readFileSync(path.join(root, 'NOTES.md'), 'utf8').trim();

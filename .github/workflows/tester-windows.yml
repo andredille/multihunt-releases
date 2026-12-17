@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Testar interface e acesso remoto
+        run: node --test windows/test/*.test.js
       - name: Conferir pacote e publicar pré-lançamento
         env:
           GH_TOKEN: ${{ github.token }}
@@ -18,7 +20,7 @@ jobs:
           [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
           BUNDLE="files/MultiHunt-$VER.bundle.json"
           test -f "$BUNDLE"
-          node -e "const b=require('./$BUNDLE'); if(b.version!=='$VER'||b.minShell!=='1.1.0'||!b.files['autohunt-page.js']||!b.files['autohunt-controller-v2.js']) process.exit(1)"
+          node -e "const b=require('./$BUNDLE'); if(b.version!=='$VER'||b.minShell!=='1.1.0'||!b.files['autohunt-page.js']||!b.files['autohunt-controller-v2.js']||!b.files['remote-host.js']||!b.files['peerjs.min.js']) process.exit(1)"
           SHA=$(sha256sum "$BUNDLE" | cut -d' ' -f1)
           BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/windows-tester-v$VER"
           jq -n --arg url "$BASE/MultiHunt-$VER.bundle.json" --arg version "$VER" --arg sha "$SHA" \

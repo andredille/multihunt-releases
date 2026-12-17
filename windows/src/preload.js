@@ -11,6 +11,11 @@ contextBridge.exposeInMainWorld('api', {
   onShortcut: (cb) => ipcRenderer.on('shortcut', (_e, key) => cb(key)),
   appInfo: () => ipcRenderer.invoke('app:info'),
   memoryStats: () => ipcRenderer.invoke('memory:stats'),
+  remote: {
+    enable: (options) => ipcRenderer.invoke('remote:enable', options),
+    frame: (accountId) => ipcRenderer.invoke('remote:frame', accountId),
+    input: (accountId, input) => ipcRenderer.invoke('remote:input', accountId, input)
+  },
   reportError: (r) => ipcRenderer.send('err:report', r),
   setErrorReports: (on) => ipcRenderer.send('err:enabled', !!on),
   lic: {

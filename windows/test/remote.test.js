@@ -1,0 +1,87 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { webcrypto } = require('node:crypto');
+
+test('acesso remoto exige prova do código e controle explícito', async () => {
+  const listeners = new Map();
+  const nodes = Object.fromEntries(['remoteButton', 'remotePanel', 'remoteClose', 'remoteEnable', 'remoteControl',
+    'remoteCopy', 'remoteCode', 'remoteStatus'].map(id => [id, { checked: false, disabled: false, textContent: '', hidden: true }]));
+  const calls = { enable: [], frame: 0, input: 0 };
+  const timers = [];
+  const peers = [];
+  class Emitter {
+    constructor() { this.handlers = new Map(); }
+    on(name, handler) { this.handlers.set(name, handler); }
+    async emit(name, value) { return this.handlers.get(name)?.(value); }
+  }
+  class Peer extends Emitter {
+    constructor(id) { super(); this.id = id; peers.push(this); }
+    destroy() { this.destroyed = true; }
+  }
+  class Connection extends Emitter {
+    constructor() {
+      super(); this.open = true; this.sent = []; this.dataChannel = { bufferedAmount: 0 };
+      this.peerConnection = {
+        localDescription: { sdp: 'a=fingerprint:sha-256 AA:BB:CC' },
+        remoteDescription: { sdp: 'a=fingerprint:sha-256 DD:EE:FF' }
+      };
+    }
+    send(value) { this.sent.push(value); }
+    close() { this.open = false; this.closed = true; }
+  }
+  const context = {
+    window: {
+      appReady: true,
+      addEventListener: (name, fn) => listeners.set(name, fn),
+      api: {
+        lic: { state: async () => ({ status: 'in' }), onChange: () => {} },
+        remote: {
+          enable: async o => { calls.enable.push(o); return true; },
+          frame: async () => { calls.frame++; return { data: 'aaaa', width: 10, height: 10 }; },
+          input: async () => { calls.input++; return true; }
+        },
+        copyText: () => {}
+      }
+    },
+    document: { getElementById: id => nodes[id] },
+    cfg: { accounts: [{ id: 'a', name: 'A' }] },
+    panes: new Map([['a', { wv: { getWebContentsId: () => 1 } }]]),
+    Peer, crypto: webcrypto, TextEncoder, setInterval: fn => { timers.push(fn); return 1; },
+    setTimeout: () => 1, clearTimeout: () => {}, Date, Uint8Array
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'remote-host.js'), 'utf8'), context);
+  nodes.remoteEnable.checked = true;
+  nodes.remoteEnable.onchange({ target: nodes.remoteEnable });
+  await new Promise(setImmediate);
+  assert.equal(peers.length, 1);
+  assert.match(nodes.remoteCode.textContent, /^multihunt-[0-9a-f]{32}:[0-9a-f]{48}$/);
+  const first = new Connection();
+  await peers[0].emit('connection', first);
+  await first.emit('open');
+  await timers[0]();
+  assert.equal(calls.frame, 0);
+  await first.emit('data', { t: 'auth', mac: 'bad' });
+  assert.equal(first.closed, true);
+
+  const second = new Connection();
+  await peers[0].emit('connection', second);
+  await second.emit('open');
+  const nonce = second.sent.find(v => v.t === 'challenge').nonce;
+  const secret = new Uint8Array(nodes.remoteCode.textContent.split(':')[1].match(/../g).map(x => parseInt(x, 16)));
+  const key = await webcrypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signature = await webcrypto.subtle.sign('HMAC', key, new TextEncoder().encode(nonce + '|AA:BB:CC|DD:EE:FF'));
+  await second.emit('data', { t: 'auth', mac: Buffer.from(signature).toString('hex') });
+  assert.ok(second.sent.some(v => v.t === 'ready'));
+  await second.emit('data', { t: 'input', accountId: 'a', input: { kind: 'down', x: .5, y: .5 } });
+  assert.equal(calls.input, 0);
+  nodes.remoteControl.checked = true;
+  await nodes.remoteControl.onchange({ target: nodes.remoteControl });
+  await second.emit('data', { t: 'input', accountId: 'a', input: { kind: 'down', x: .5, y: .5 } });
+  assert.equal(calls.input, 1);
+  await timers[0]();
+  assert.equal(calls.frame, 1);
+  assert.ok(second.sent.some(v => v.t === 'chunk'));
+});
