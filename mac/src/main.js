@@ -72,6 +72,22 @@ function saveConfig(cfg) {
 }
 
 let win;
+let remoteEnabled = false;
+let remoteControl = false;
+const remoteSizes = new Map();
+
+function remoteGame(accountId) {
+  if (!remoteEnabled || License.state().status !== 'in') return null;
+  const id = String(accountId || '');
+  const account = loadConfig()?.accounts?.find(a => a.id === id && !a.suspended);
+  if (!account) return null;
+  const ses = session.fromPartition('persist:acc-' + id);
+  return webContents.getAllWebContents().find(wc => {
+    if (wc.isDestroyed() || wc.getType() !== 'webview' || wc.session !== ses) return false;
+    try { const host = new URL(wc.getURL()).hostname; return host === 'huntera.com.br' || host.endsWith('.huntera.com.br'); }
+    catch { return false; }
+  }) || null;
+}
 
 function shortcutFor(i) {
   const k = i.key;
@@ -208,6 +224,52 @@ ipcMain.on('err:report', (_e, r) => {
 });
 ipcMain.on('err:enabled', (_e, v) => Errors.setEnabled(v));
 ipcMain.handle('app:info', () => ({ version: (global.MULTIHUNT && global.MULTIHUNT.version) || app.getVersion(), shell: app.getVersion(), site: License.site }));
+ipcMain.handle('remote:enable', (e, options) => {
+  if (e.sender !== win?.webContents || License.state().status !== 'in') return false;
+  remoteEnabled = !!options?.enabled;
+  remoteControl = remoteEnabled && !!options?.control;
+  if (!remoteEnabled) remoteSizes.clear();
+  return true;
+});
+ipcMain.handle('remote:frame', async (e, accountId) => {
+  if (e.sender !== win?.webContents) return null;
+  const wc = remoteGame(accountId);
+  if (!wc) return null;
+  try {
+    const image = await wc.capturePage(undefined, { stayHidden: true });
+    if (image.isEmpty()) return null;
+    const size = image.getSize();
+    if (size.width < 1 || size.height < 1) return null;
+    remoteSizes.set(String(accountId), size);
+    const width = Math.min(size.width, 800);
+    const scaled = width === size.width ? image : image.resize({ width });
+    return { data: scaled.toJPEG(58).toString('base64'), width: size.width, height: size.height };
+  } catch { return null; }
+});
+ipcMain.handle('remote:input', async (e, accountId, input) => {
+  if (e.sender !== win?.webContents || !remoteControl || !input || typeof input !== 'object') return false;
+  const wc = remoteGame(accountId);
+  const size = remoteSizes.get(String(accountId));
+  if (!wc || !size) return false;
+  const x = Number(input.x), y = Number(input.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return false;
+  const point = { x: Math.min(size.width - 1, Math.round(x * size.width)), y: Math.min(size.height - 1, Math.round(y * size.height)) };
+  if (!win.isVisible()) win.show();
+  if (win.isMinimized()) win.restore();
+  win.focus(); wc.focus();
+  try {
+    if (input.kind === 'down' || input.kind === 'up' || input.kind === 'move') {
+      wc.sendInputEvent({ type: { down: 'mouseDown', up: 'mouseUp', move: 'mouseMove' }[input.kind], ...point,
+        button: 'left', clickCount: 1 });
+    } else if (input.kind === 'wheel') {
+      const dy = Math.max(-300, Math.min(300, Number(input.dy) || 0));
+      wc.sendInputEvent({ type: 'mouseWheel', ...point, deltaX: 0, deltaY: dy, canScroll: true });
+    } else if (input.kind === 'text') {
+      await wc.insertText(String(input.text || '').slice(0, 300));
+    } else return false;
+    return true;
+  } catch { return false; }
+});
 ipcMain.handle('memory:stats', async () => {
   const metrics = app.getAppMetrics();
   const ramMb = Math.round(metrics.reduce((sum, row) => sum + (row.memory?.workingSetSize || 0), 0) / 1024);
@@ -221,7 +283,10 @@ ipcMain.handle('memory:stats', async () => {
   }
   return { ramMb, cacheMb: Math.round(cacheBytes / (1024 * 1024)), openAccounts, processes: metrics.length };
 });
-License.onChange((st) => { if (win && !win.isDestroyed()) win.webContents.send('lic:changed', st); });
+License.onChange((st) => {
+  if (st.status !== 'in') { remoteEnabled = false; remoteControl = false; remoteSizes.clear(); }
+  if (win && !win.isDestroyed()) win.webContents.send('lic:changed', st);
+});
 
 // O app NÃO observa a rede das abas do jogo (sem depurador, sem captura de requisições):
 // login, senha, cookies e tokens das contas ficam só dentro da sessão de cada aba.
