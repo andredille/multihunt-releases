@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const create = require('../src/autohunt-command.js');
 
 test('leitura pendente expira e pode ser tentada novamente', async () => {
-  const runner = create({ timeoutMs: 10, retryBaseMs: 20, retryMaxMs: 20 });
+  const runner = create({ timeoutMs: 10, retryBaseMs: 500, retryMaxMs: 500 });
   let calls = 0;
   const stalled = () => { calls++; return new Promise(() => {}); };
   const first = await runner.run('conta', { type: 'status' }, stalled);
@@ -13,7 +13,7 @@ test('leitura pendente expira e pode ser tentada novamente', async () => {
   const waiting = await runner.run('conta', { type: 'status' }, stalled);
   assert.equal(waiting.transient, true);
   assert.equal(calls, 1);
-  await new Promise(resolve => setTimeout(resolve, 25));
+  await new Promise(resolve => setTimeout(resolve, 550));
   const recovered = await runner.run('conta', { type: 'status' }, () => {
     calls++; return Promise.resolve({ ok: true, character: 'BombeiroCivil' });
   });
