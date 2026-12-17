@@ -2,9 +2,10 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://item-images-oracle.ots.me">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://item-images-oracle.ots.me; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com">
   <title>MultiHunt</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="remote.css">
 </head>
 <body>
   <aside id="sidebar">
@@ -31,6 +32,7 @@
       <button id="huntDiagToggle">Iniciar diagnóstico</button>
       <button id="huntDiagExport" disabled>Exportar log</button>
       <button id="autoHuntToggle">Auto Hunt</button><span id="autoHuntStatus" style="font-size:11px;max-width:310px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      <button id="remoteButton" title="Acompanhar as abas do jogo pelo celular">🖥 Remoto</button>
       <button id="btnReload" title="Recarregar a conta (F5)">⟳</button>
       <button id="btnHome" title="Voltar para a página inicial do jogo nesta conta">⌂</button>
       <span id="setLabel" class="hint" title="Set recomendado para esta conta"></span>
@@ -191,6 +193,18 @@
     </div>
   </div>
 
+  <div id="remotePanel" hidden>
+    <section class="remote-card" role="dialog" aria-modal="true" aria-label="Acesso remoto">
+      <div class="remote-head"><h2>MultiHunt Remoto</h2><button id="remoteClose" type="button" aria-label="Fechar">✕</button></div>
+      <p>Veja as abas do Huntera pelo celular. O computador precisa continuar ligado e com o MultiHunt aberto.</p>
+      <label><input id="remoteEnable" type="checkbox"> Ativar acesso remoto nesta sessão</label>
+      <label><input id="remoteControl" type="checkbox" disabled> Permitir toques e arrastar no jogo</label>
+      <p id="remoteStatus" role="status">Desligado</p>
+      <p>Código de conexão:</p><code id="remoteCode">—</code>
+      <button id="remoteCopy" type="button" disabled>Copiar código</button>
+      <small>Abra “Remoto” no MultiHunt do celular e informe este código. Qualquer pessoa com ele poderá ver as abas; só terá controle se você permitir acima. Desative o acesso para encerrar a conexão.</small>
+    </section>
+  </div>
   <script src="gamestart.js"></script>
   <script src="raredrop-start.js"></script>
   <script src="gate.js"></script>
@@ -219,5 +233,7 @@
   <script src="tour.js"></script>
   <script src="release-notes.js"></script>
   <script src="news.js"></script>
+  <script src="peerjs.min.js"></script>
+  <script src="remote-host.js"></script>
 </body>
 </html>

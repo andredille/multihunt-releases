@@ -1,0 +1,9 @@
+#remotePanel { position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center; background: #000b; padding: 20px; }
+#remotePanel[hidden] { display: none; }
+.remote-card { width: min(480px, 100%); max-height: 90vh; overflow: auto; padding: 22px; border: 1px solid #485064; border-radius: 14px; background: #1c1f27; color: #e6e8ee; box-shadow: 0 20px 70px #0009; }
+.remote-card .remote-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.remote-card h2 { margin: 0; font-size: 20px; }
+.remote-card p { line-height: 1.45; }
+.remote-card label { display: block; margin: 13px 0; }
+.remote-card code { display: block; overflow-wrap: anywhere; padding: 12px; margin: 8px 0 12px; background: #101217; border: 1px solid #3c4353; border-radius: 8px; user-select: all; }
+.remote-card small { display: block; margin-top: 16px; color: #aeb5c4; line-height: 1.45; }
