@@ -2,6 +2,7 @@ package br.multihunt.app
 
 import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -12,6 +13,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -40,6 +44,7 @@ class RemoteActivity : AppCompatActivity() {
             return
         }
         title = "MultiHunt Remoto"
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         License.onChange(licenseListener)
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -47,6 +52,12 @@ class RemoteActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(19, 21, 27))
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view: View, insets: WindowInsetsCompat ->
+            val status = insets.getInsets(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout())
+            val navigation = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            view.setPadding(0, status.top, 0, navigation.bottom)
+            insets
         }
         val close = Button(this).apply {
             text = "← Fechar remoto"
@@ -80,6 +91,7 @@ class RemoteActivity : AppCompatActivity() {
         }
         root.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+        ViewCompat.requestApplyInsets(root)
     }
 
     override fun onDestroy() {

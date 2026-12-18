@@ -1469,7 +1469,7 @@ class MainActivity : AppCompatActivity(), DrawerListener, ToolsPanel.Host {
 
     private fun showWhatsNew() {
         val notes = runCatching {
-            assets.open("whats-new.txt").bufferedReader().use { it.readText().trim().take(2000) }
+            assets.open("whats-new.txt").bufferedReader().use { it.readText().trim().take(12000) }
         }.getOrDefault("")
         AlertDialog.Builder(this)
             .setTitle("Novidades · ${BuildConfig.VERSION_NAME}")
