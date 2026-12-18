@@ -19,7 +19,7 @@
 
   let peer = null, secret = null, peerId = '', connection = null, selected = '', enabled = false;
   let control = false, busy = false, frameId = 0, lastSeen = 0, failures = [], lockedUntil = 0;
-  let authenticated = false, view = 'screen';
+  let authenticated = false, view = 'screen', galleryIndex = 0;
   const status = text => {
     $r('remoteStatus').textContent = text;
     $r('remoteButton').textContent = enabled ? (control ? '🔴 Remoto' : '🟢 Remoto') : '🖥 Remoto';
@@ -53,6 +53,7 @@
         xpH, profitH, estimated: !!an?.estimated, updatedAt: num(c?.updated) };
     });
     send({ t: 'summary', at: now, rows });
+    send({ t: 'gallery-accounts', accounts: getAccounts().filter(a => a.id !== '__app__') });
   }
   function renderQr(code) {
     const canvas = $r('remoteQr');
@@ -77,7 +78,7 @@
 
   function drop() {
     const old = connection;
-    connection = null; selected = ''; busy = false; authenticated = false; view = 'screen';
+    connection = null; selected = ''; busy = false; authenticated = false; view = 'screen'; galleryIndex = 0;
     if (old) try { old.close(); } catch {}
     if (enabled) status('Pronto — aguardando o celular');
   }
@@ -133,28 +134,28 @@
         }
         authed = true; authenticated = true; clearTimeout(timeout); failures = []; lastSeen = Date.now();
         selected = getAccounts()[0]?.id || '';
-        send({ t: 'ready', accounts: getAccounts(), selected, control, view });
+        send({ t: 'ready', accounts: getAccounts(), selected, control, view, gallery: true });
         sendSummary();
         status('Celular conectado' + (control ? ' — controle permitido' : ' — só visualização'));
         return;
       }
       lastSeen = Date.now();
       if (msg.t === 'ping') { send({ t: 'pong' }); return; }
-      if (msg.t === 'view' && (msg.view === 'summary' || msg.view === 'screen')) {
+      if (msg.t === 'view' && (msg.view === 'summary' || msg.view === 'screen' || msg.view === 'gallery')) {
         view = msg.view; if (view === 'summary') sendSummary(); return;
       }
       if (msg.t === 'open-autohunt' && control) {
         selected = '__app__'; view = 'screen';
         $r('remotePanel').hidden = true;
         $r('autoHuntToggle')?.click();
-        send({ t: 'ready', accounts: getAccounts(), selected, control, view }); return;
+        send({ t: 'ready', accounts: getAccounts(), selected, control, view, gallery: true }); return;
       }
       if (msg.t === 'select' && getAccounts().some(a => a.id === msg.id)) {
         selected = msg.id;
         if (selected === '__app__') $r('remotePanel').hidden = true;
-        send({ t: 'ready', accounts: getAccounts(), selected, control, view }); return;
+        send({ t: 'ready', accounts: getAccounts(), selected, control, view, gallery: true }); return;
       }
-      if (msg.t === 'input' && control && msg.accountId === selected && msg.input && typeof msg.input === 'object') {
+      if (msg.t === 'input' && control && view === 'screen' && msg.accountId === selected && msg.input && typeof msg.input === 'object') {
         window.api.remote.input(selected, msg.input).catch(() => {});
       }
     });
@@ -162,17 +163,22 @@
     c.on('error', () => { clearTimeout(timeout); if (connection === c) drop(); });
   }
   async function frame() {
-    if (!enabled || !authenticated || view !== 'screen' || !connection?.open || !selected || busy || Date.now() - lastSeen > 20000) {
+    if (!enabled || !authenticated || (view !== 'screen' && view !== 'gallery') || !connection?.open || busy || Date.now() - lastSeen > 20000) {
       if (connection && Date.now() - lastSeen > 20000 && lastSeen) drop();
       return;
     }
     if (connection.dataChannel?.bufferedAmount > 250000) return;
     busy = true;
     try {
-      const image = await window.api.remote.frame(selected);
-      if (!image?.data || !connection?.open) return;
+      const gallery = view === 'gallery';
+      const accounts = gallery ? getAccounts().filter(a => a.id !== '__app__') : [];
+      if (gallery && !accounts.length) return;
+      const accountId = gallery ? accounts[galleryIndex++ % accounts.length]?.id : selected;
+      if (!accountId) return;
+      const image = await window.api.remote.frame(accountId, gallery);
+      if (!image?.data || !connection?.open || view !== (gallery ? 'gallery' : 'screen')) return;
       const id = ++frameId, chunk = 12000, count = Math.ceil(image.data.length / chunk);
-      send({ t: 'frame', id, count, width: image.width, height: image.height, accountId: selected });
+      send({ t: 'frame', id, count, width: image.width, height: image.height, accountId });
       for (let i = 0; i < count; i++) send({ t: 'chunk', id, i, data: image.data.slice(i * chunk, (i + 1) * chunk) });
     } catch {} finally { busy = false; }
   }
@@ -184,7 +190,7 @@
     $r('remoteControl').onchange = async e => {
       control = enabled && e.target.checked;
       await window.api.remote.enable({ enabled, control });
-      if (connection?.open) send({ t: 'ready', accounts: getAccounts(), selected, control, view });
+      if (connection?.open) send({ t: 'ready', accounts: getAccounts(), selected, control, view, gallery: true });
       status(connection?.open ? 'Celular conectado' : 'Pronto — aguardando o celular');
     };
     $r('remoteCopy').onclick = () => window.api.copyText($r('remoteCode').textContent);
