@@ -19,14 +19,41 @@
 
   let peer = null, secret = null, peerId = '', connection = null, selected = '', enabled = false;
   let control = false, busy = false, frameId = 0, lastSeen = 0, failures = [], lockedUntil = 0;
+  let authenticated = false, view = 'screen';
   const status = text => {
     $r('remoteStatus').textContent = text;
     $r('remoteButton').textContent = enabled ? (control ? '🔴 Remoto' : '🟢 Remoto') : '🖥 Remoto';
   };
   const getAccounts = () => (typeof cfg !== 'undefined' && cfg?.accounts || [])
     .filter(a => !a.suspended && panes.get(a.id)?.wv?.getWebContentsId)
-    .map(a => ({ id: a.id, name: String(a.name || 'Conta').slice(0, 60) }));
+    .map(a => ({ id: a.id, name: String(a.name || 'Conta').slice(0, 60) }))
+    .concat([{ id: '__app__', name: 'MultiHunt — Auto Hunt' }]);
   const send = value => { if (connection?.open) try { connection.send(value); } catch {} };
+  function sendSummary() {
+    if (!authenticated || typeof cfg === 'undefined') return;
+    const now = Date.now();
+    const num = value => value != null && Number.isFinite(Number(value)) ? Number(value) : null;
+    const rows = (cfg.accounts || []).filter(a => !a.suspended).slice(0, 30).map(a => {
+      let c = null;
+      try { if (typeof Chars !== 'undefined') c = Chars.record(a.id); } catch {}
+      const online = !!(c?.updated && now - c.updated < 120000 && panes.get(a.id)?.wv);
+      const hunting = online && !!c.huntName;
+      const an = hunting && c.an && now - c.an.at < 120000 && num(c.an.durationMs) >= 60000 ? c.an : null;
+      const hours = an ? Number(an.durationMs) / 3600000 : null;
+      const xpH = hours && num(an.experience) != null ? Math.round(Number(an.experience) / hours) : null;
+      const profitH = hours && num(an.lootValue) != null && num(an.waste) != null
+        ? Math.round((Number(an.lootValue) - Number(an.waste)) / hours) : null;
+      return { accountId: a.id, accountName: String(a.name || 'Conta').slice(0, 60),
+        name: c?.name ? String(c.name).slice(0, 80) : null,
+        vocation: c?.voc ? String(c.voc).slice(0, 60) : null, level: num(c?.level),
+        health: online ? num(c.hp) : null, maxHealth: online ? num(c.hpMax) : null,
+        mana: online ? num(c.mp) : null, maxMana: online ? num(c.mpMax) : null,
+        xpPercent: online ? num(c.xpPct) : null, online, hunting,
+        huntName: hunting ? String(c.huntName).slice(0, 100) : null,
+        xpH, profitH, estimated: !!an?.estimated, updatedAt: num(c?.updated) };
+    });
+    send({ t: 'summary', at: now, rows });
+  }
   function renderQr(code) {
     const canvas = $r('remoteQr');
     canvas.hidden = true;
@@ -50,7 +77,7 @@
 
   function drop() {
     const old = connection;
-    connection = null; selected = ''; busy = false;
+    connection = null; selected = ''; busy = false; authenticated = false; view = 'screen';
     if (old) try { old.close(); } catch {}
     if (enabled) status('Pronto — aguardando o celular');
   }
@@ -104,16 +131,28 @@
           failures.push(Date.now()); if (failures.length >= 5) lockedUntil = Date.now() + 15 * 60 * 1000;
           send({ t: 'error', message: 'Código incorreto' }); drop(); return;
         }
-        authed = true; clearTimeout(timeout); failures = []; lastSeen = Date.now();
+        authed = true; authenticated = true; clearTimeout(timeout); failures = []; lastSeen = Date.now();
         selected = getAccounts()[0]?.id || '';
-        send({ t: 'ready', accounts: getAccounts(), selected, control });
+        send({ t: 'ready', accounts: getAccounts(), selected, control, view });
+        sendSummary();
         status('Celular conectado' + (control ? ' — controle permitido' : ' — só visualização'));
         return;
       }
       lastSeen = Date.now();
       if (msg.t === 'ping') { send({ t: 'pong' }); return; }
+      if (msg.t === 'view' && (msg.view === 'summary' || msg.view === 'screen')) {
+        view = msg.view; if (view === 'summary') sendSummary(); return;
+      }
+      if (msg.t === 'open-autohunt' && control) {
+        selected = '__app__'; view = 'screen';
+        $r('remotePanel').hidden = true;
+        $r('autoHuntToggle')?.click();
+        send({ t: 'ready', accounts: getAccounts(), selected, control, view }); return;
+      }
       if (msg.t === 'select' && getAccounts().some(a => a.id === msg.id)) {
-        selected = msg.id; send({ t: 'ready', accounts: getAccounts(), selected, control }); return;
+        selected = msg.id;
+        if (selected === '__app__') $r('remotePanel').hidden = true;
+        send({ t: 'ready', accounts: getAccounts(), selected, control, view }); return;
       }
       if (msg.t === 'input' && control && msg.accountId === selected && msg.input && typeof msg.input === 'object') {
         window.api.remote.input(selected, msg.input).catch(() => {});
@@ -123,7 +162,7 @@
     c.on('error', () => { clearTimeout(timeout); if (connection === c) drop(); });
   }
   async function frame() {
-    if (!enabled || !connection?.open || !selected || busy || Date.now() - lastSeen > 20000) {
+    if (!enabled || !authenticated || view !== 'screen' || !connection?.open || !selected || busy || Date.now() - lastSeen > 20000) {
       if (connection && Date.now() - lastSeen > 20000 && lastSeen) drop();
       return;
     }
@@ -145,12 +184,13 @@
     $r('remoteControl').onchange = async e => {
       control = enabled && e.target.checked;
       await window.api.remote.enable({ enabled, control });
-      if (connection?.open) send({ t: 'ready', accounts: getAccounts(), selected, control });
+      if (connection?.open) send({ t: 'ready', accounts: getAccounts(), selected, control, view });
       status(connection?.open ? 'Celular conectado' : 'Pronto — aguardando o celular');
     };
     $r('remoteCopy').onclick = () => window.api.copyText($r('remoteCode').textContent);
     window.api.lic.onChange(st => { if (st.status !== 'in') stop(); });
     setInterval(frame, 900);
+    setInterval(sendSummary, 5000);
     setInterval(() => { if (peer?.disconnected) try { peer.reconnect(); } catch {} }, 5000);
   }
   if (window.appReady) setup(); else window.addEventListener('app-ready', setup, { once: true });
