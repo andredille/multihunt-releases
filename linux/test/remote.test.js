@@ -13,7 +13,7 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
   let openedAutoHunt = 0;
   nodes.autoHuntToggle.click = () => { openedAutoHunt++; };
   nodes.remoteQr.getContext = () => ({ set fillStyle(_value) {}, fillRect: () => { qrPixels++; } });
-  const calls = { enable: [], frame: 0, input: 0 };
+  const calls = { enable: [], frame: 0, frames: [], input: 0 };
   const timers = [];
   const peers = [];
   class Emitter {
@@ -44,19 +44,19 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
         lic: { state: async () => ({ status: 'in' }), onChange: () => {} },
         remote: {
           enable: async o => { calls.enable.push(o); return true; },
-          frame: async () => { calls.frame++; return { data: 'aaaa', width: 10, height: 10 }; },
+          frame: async (id, thumbnail) => { calls.frame++; calls.frames.push({ id, thumbnail }); return { data: 'aaaa', width: 10, height: 10 }; },
           input: async () => { calls.input++; return true; }
         },
         copyText: () => {}
       }
     },
     document: { getElementById: id => nodes[id] },
-    cfg: { accounts: [{ id: 'a', name: 'A', password: 'nao-enviar' }] },
+    cfg: { accounts: [{ id: 'a', name: 'A', password: 'nao-enviar' }, { id: 'b', name: 'B' }] },
     Chars: { record: () => ({ name: 'Arkanis', voc: 'Knight', level: 312, hp: 500,
       hpMax: 1000, mp: 120, mpMax: 300, xpPct: 45.5, huntName: 'Reaper',
       an: { durationMs: 3600000, experience: 5600000, lootValue: 200000, waste: 52000, at: Date.now() },
       updated: Date.now() }) },
-    panes: new Map([['a', { wv: { getWebContentsId: () => 1 } }]]),
+    panes: new Map([['a', { wv: { getWebContentsId: () => 1 } }], ['b', { wv: { getWebContentsId: () => 2 } }]]),
     Peer, crypto: webcrypto, TextEncoder, setInterval: fn => { timers.push(fn); return 1; },
     setTimeout: () => 1, clearTimeout: () => {}, Date, Uint8Array
   };
@@ -88,6 +88,7 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
   assert.ok(second.sent.some(v => v.t === 'ready'));
   const ready = second.sent.find(v => v.t === 'ready');
   assert.equal(ready.view, 'screen');
+  assert.equal(ready.gallery, true);
   assert.equal(ready.accounts.at(-1).id, '__app__');
   const summary = second.sent.find(v => v.t === 'summary');
   assert.equal(summary.rows[0].name, 'Arkanis');
@@ -111,4 +112,13 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
   await timers[0]();
   assert.equal(calls.frame, 1);
   assert.ok(second.sent.some(v => v.t === 'chunk'));
+  await second.emit('data', { t: 'view', view: 'gallery' });
+  await second.emit('data', { t: 'input', accountId: '__app__', input: { kind: 'down', x: .5, y: .5 } });
+  assert.equal(calls.input, 2);
+  await timers[0]();
+  await timers[0]();
+  assert.deepEqual(calls.frames.slice(-2).map(x => ({ ...x })), [
+    { id: 'a', thumbnail: true }, { id: 'b', thumbnail: true }
+  ]);
+  assert.equal(second.sent.filter(v => v.t === 'frame').at(-1).accountId, 'b');
 });
