@@ -71,6 +71,7 @@ dependencies {
     implementation("androidx.drawerlayout:drawerlayout:1.2.0")
     // Perfis de WebView: cada conta com cookies/armazenamento isolados
     implementation("androidx.webkit:webkit:1.12.1")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     // conferência da licença assinada (Ed25519) — o R8 mantém só o que é usado
     implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
 }
