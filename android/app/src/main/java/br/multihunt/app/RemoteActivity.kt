@@ -13,10 +13,21 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.WebViewAssetLoader
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import org.json.JSONObject
 
 /** Visualizador remoto isolado das WebViews das contas do jogo. */
 class RemoteActivity : AppCompatActivity() {
     private var web: WebView? = null
+    private val qrScanner = registerForActivityResult(ScanContract()) { result ->
+        val code = result.contents ?: return@registerForActivityResult
+        if (!Regex("^multihunt-[0-9a-fA-F]{32}:[0-9a-fA-F]{48}$").matches(code)) {
+            Toast.makeText(this, "Este QR Code não é do MultiHunt Remoto.", Toast.LENGTH_SHORT).show()
+            return@registerForActivityResult
+        }
+        web?.evaluateJavascript("window.multihuntRemoteScannedCode(${JSONObject.quote(code)})", null)
+    }
     private val licenseListener: () -> Unit = {
         if (License.status != License.Status.IN) runOnUiThread { finish() }
     }
@@ -41,7 +52,20 @@ class RemoteActivity : AppCompatActivity() {
             text = "← Fechar remoto"
             setOnClickListener { finish() }
         }
-        root.addView(close, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(close, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        actions.addView(Button(this).apply {
+            text = "📷 Ler QR Code"
+            setOnClickListener {
+                qrScanner.launch(ScanOptions().apply {
+                    setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                    setPrompt("Aponte para o QR Code no computador")
+                    setBeepEnabled(false)
+                    setOrientationLocked(false)
+                })
+            }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(actions, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true

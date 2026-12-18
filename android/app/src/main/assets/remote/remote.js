@@ -93,6 +93,11 @@
     if (p) send({ t: 'input', accountId: selected, input: { kind, ...p } });
   }
   el('connectButton').onclick = connect;
+  window.multihuntRemoteScannedCode = code => {
+    if (typeof code !== 'string') return;
+    el('code').value = code.trim();
+    connect();
+  };
   el('disconnect').onclick = close;
   el('accounts').onchange = event => { selected = event.target.value; frame = null; send({ t: 'select', id: selected }); };
   el('screen').onpointerdown = event => { if (!control) return; event.preventDefault(); down = true; el('screen').setPointerCapture(event.pointerId); input('down', event); };
