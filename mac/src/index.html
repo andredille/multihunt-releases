@@ -200,9 +200,10 @@
       <label><input id="remoteEnable" type="checkbox"> Ativar acesso remoto nesta sessão</label>
       <label><input id="remoteControl" type="checkbox" disabled> Permitir toques e arrastar no jogo</label>
       <p id="remoteStatus" role="status">Desligado</p>
+      <canvas id="remoteQr" width="264" height="264" hidden aria-label="QR Code para conectar o celular"></canvas>
       <p>Código de conexão:</p><code id="remoteCode">—</code>
       <button id="remoteCopy" type="button" disabled>Copiar código</button>
-      <small>Abra “Remoto” no MultiHunt do celular e informe este código. Qualquer pessoa com ele poderá ver as abas; só terá controle se você permitir acima. Desative o acesso para encerrar a conexão.</small>
+      <small>Abra “Remoto” no MultiHunt do celular e leia o QR Code ou cole este código. Quem tiver o código poderá ver as abas; só terá controle se você permitir acima. Desative o acesso para encerrar a conexão.</small>
     </section>
   </div>
   <script src="gamestart.js"></script>
@@ -233,6 +234,7 @@
   <script src="release-notes.js"></script>
   <script src="news.js"></script>
   <script src="peerjs.min.js"></script>
+  <script src="qrcode.js"></script>
   <script src="remote-host.js"></script>
 </body>
 </html>

@@ -27,6 +27,26 @@
     .filter(a => !a.suspended && panes.get(a.id)?.wv?.getWebContentsId)
     .map(a => ({ id: a.id, name: String(a.name || 'Conta').slice(0, 60) }));
   const send = value => { if (connection?.open) try { connection.send(value); } catch {} };
+  function renderQr(code) {
+    const canvas = $r('remoteQr');
+    canvas.hidden = true;
+    if (!code || typeof qrcode !== 'function') return;
+    try {
+      const qr = qrcode(0, 'M');
+      qr.addData(code);
+      qr.make();
+      const modules = qr.getModuleCount(), margin = 4;
+      const cell = Math.max(1, Math.floor(264 / (modules + 2 * margin)));
+      canvas.width = canvas.height = (modules + 2 * margin) * cell;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#111';
+      for (let row = 0; row < modules; row++) for (let col = 0; col < modules; col++) {
+        if (qr.isDark(row, col)) ctx.fillRect((col + margin) * cell, (row + margin) * cell, cell, cell);
+      }
+      canvas.hidden = false;
+    } catch { canvas.hidden = true; }
+  }
 
   function drop() {
     const old = connection;
@@ -38,6 +58,7 @@
     enabled = false; control = false; drop();
     if (peer) { try { peer.destroy(); } catch {} peer = null; }
     secret = null; peerId = ''; $r('remoteCode').textContent = '—';
+    renderQr('');
     $r('remoteEnable').checked = false; $r('remoteControl').checked = false;
     $r('remoteControl').disabled = true; $r('remoteCopy').disabled = true;
     await window.api.remote.enable({ enabled: false, control: false }).catch(() => {});
@@ -53,6 +74,7 @@
     $r('remoteEnable').checked = true; $r('remoteControl').disabled = false; $r('remoteCopy').disabled = false;
     $r('remoteCode').textContent = peerId + ':' + hex(secret);
     await window.api.remote.enable({ enabled: true, control: false });
+    renderQr($r('remoteCode').textContent);
     status('Conectando ao serviço de encontro…');
     const p = peer = new Peer(peerId);
     p.on('open', () => { if (peer === p) status('Pronto — aguardando o celular'); });
