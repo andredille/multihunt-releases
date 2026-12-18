@@ -6,4 +6,6 @@
 .remote-card p { line-height: 1.45; }
 .remote-card label { display: block; margin: 13px 0; }
 .remote-card code { display: block; overflow-wrap: anywhere; padding: 12px; margin: 8px 0 12px; background: #101217; border: 1px solid #3c4353; border-radius: 8px; user-select: all; }
+.remote-card #remoteQr { display: block; max-width: 100%; height: auto; margin: 12px auto; border: 8px solid #fff; border-radius: 8px; }
+.remote-card #remoteQr[hidden] { display: none; }
 .remote-card small { display: block; margin-top: 16px; color: #aeb5c4; line-height: 1.45; }
