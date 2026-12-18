@@ -8,7 +8,9 @@ const { webcrypto } = require('node:crypto');
 test('acesso remoto exige prova do código e controle explícito', async () => {
   const listeners = new Map();
   const nodes = Object.fromEntries(['remoteButton', 'remotePanel', 'remoteClose', 'remoteEnable', 'remoteControl',
-    'remoteCopy', 'remoteCode', 'remoteStatus'].map(id => [id, { checked: false, disabled: false, textContent: '', hidden: true }]));
+    'remoteCopy', 'remoteCode', 'remoteStatus', 'remoteQr'].map(id => [id, { checked: false, disabled: false, textContent: '', hidden: true }]));
+  let qrPixels = 0;
+  nodes.remoteQr.getContext = () => ({ set fillStyle(_value) {}, fillRect: () => { qrPixels++; } });
   const calls = { enable: [], frame: 0, input: 0 };
   const timers = [];
   const peers = [];
@@ -52,12 +54,15 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
     Peer, crypto: webcrypto, TextEncoder, setInterval: fn => { timers.push(fn); return 1; },
     setTimeout: () => 1, clearTimeout: () => {}, Date, Uint8Array
   };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'qrcode.js'), 'utf8'), context);
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'remote-host.js'), 'utf8'), context);
   nodes.remoteEnable.checked = true;
   nodes.remoteEnable.onchange({ target: nodes.remoteEnable });
   await new Promise(setImmediate);
   assert.equal(peers.length, 1);
   assert.match(nodes.remoteCode.textContent, /^multihunt-[0-9a-f]{32}:[0-9a-f]{48}$/);
+  assert.equal(nodes.remoteQr.hidden, false);
+  assert.ok(qrPixels > 100);
   const first = new Connection();
   await peers[0].emit('connection', first);
   await first.emit('open');
