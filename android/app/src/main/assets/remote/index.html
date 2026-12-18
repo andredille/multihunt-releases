@@ -16,16 +16,31 @@
     <button id="connectButton">Conectar</button>
     <p class="hint">O computador precisa continuar ligado. O código muda sempre que o acesso remoto é reativado.</p>
   </section>
+  <nav id="remoteTabs" hidden aria-label="Visualização remota">
+    <button id="summaryTab" type="button">Resumo</button>
+    <button id="screenTab" type="button">Telas</button>
+  </nav>
+  <section id="summary" hidden>
+    <div class="summaryHead"><h2>Personagens conectados</h2><span id="summaryTime"></span></div>
+    <div id="summaryRows" class="summaryRows"></div>
+    <button id="openAutoHunt" type="button" disabled>Abrir Auto Hunt no computador</button>
+    <p class="hint">O resumo mostra a última leitura de cada conta. Para configurar o Auto Hunt pelo celular, permita interação no computador.</p>
+  </section>
   <section id="viewer" hidden>
     <div class="toolbar"><select id="accounts" aria-label="Conta do jogo"></select><span id="mode">Só visualização</span></div>
     <div id="screenBox"><img id="screen" alt="Tela da conta selecionada"></div>
+    <div class="zoomControls">
+      <button id="zoomOut" type="button" aria-label="Diminuir imagem">−</button>
+      <button id="zoomIn" type="button" aria-label="Ampliar imagem">＋</button>
+      <button id="navigate" type="button">Modo: mover tela</button>
+    </div>
     <div class="controls">
       <button id="scrollUp" type="button">Rolar ↑</button>
       <button id="scrollDown" type="button">Rolar ↓</button>
       <button id="disconnect" type="button">Desconectar</button>
     </div>
     <div class="textControl"><input id="text" type="text" placeholder="Texto para o campo em foco"><button id="sendText">Enviar</button></div>
-    <p class="hint">Toque para clicar. Arraste para mover itens no jogo. O dono do computador pode retirar o controle a qualquer momento.</p>
+    <p class="hint">Na opção “MultiHunt — Auto Hunt”, use Modo: mover tela para navegar pela janela ampliada e Modo: interagir para tocar nos controles. O computador pode retirar o controle a qualquer momento.</p>
   </section>
   <script src="peerjs.min.js"></script>
   <script src="remote.js"></script>

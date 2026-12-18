@@ -10,13 +10,31 @@ input, select { border: 1px solid #555e70; background: #111319; color: #fff; pad
 #code { width: 100%; }
 button { border: 1px solid #8b6732; background: #f0a63a; color: #191919; padding: 7px 12px; font-weight: 600; }
 #connectButton { width: 100%; margin-top: 12px; }
+#remoteTabs { display: flex; gap: 8px; padding: 10px 16px 0; }
+#remoteTabs button { flex: 1; background: #303746; color: #e6e8ee; border-color: #515b6e; }
+#remoteTabs button.active { background: #f0a63a; color: #191919; }
+.summaryHead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.summaryHead h2 { font-size: 18px; margin: 0 0 12px; }
+.summaryHead span { font-size: 12px; color: #9da5b4; }
+.summaryRows { display: grid; gap: 10px; }
+.summaryCard { padding: 12px; border: 1px solid #444d60; border-radius: 10px; background: #20242e; }
+.summaryCard strong { display: block; font-size: 16px; }
+.summaryCard .sub, .summaryCard .state { color: #adb6c7; font-size: 13px; margin-top: 3px; }
+.summaryCard .state.hunting { color: #78d69d; }
+.summaryStats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.summaryStats div { background: #151820; border-radius: 6px; padding: 7px; font-size: 12px; }
+.summaryStats b { display: block; margin-top: 2px; font-size: 14px; }
+#openAutoHunt { width: 100%; margin-top: 14px; }
+button:disabled { opacity: .5; }
 .hint { color: #9da5b4; font-size: 12px; }
 #viewer { padding: 0; }
 .toolbar { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px; }
 #accounts { min-width: 60%; }
 #mode { font-size: 12px; color: #9da5b4; }
-#screenBox { height: min(68vh, 760px); background: #06070a; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-#screen { display: block; max-width: 100%; max-height: 100%; object-fit: contain; touch-action: none; user-select: none; }
+#screenBox { height: min(68vh, 760px); background: #06070a; overflow: auto; }
+#screen { display: block; width: 100%; max-width: none; height: auto; margin: auto; touch-action: pan-x pan-y; user-select: none; }
+.zoomControls { display: flex; gap: 7px; padding: 8px; }
+.zoomControls button { flex: 1; }
 .controls, .textControl { display: flex; gap: 7px; padding: 8px; }
 .controls button { flex: 1; }
 .textControl input { flex: 1; min-width: 0; }
