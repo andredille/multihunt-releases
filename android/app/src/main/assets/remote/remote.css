@@ -17,19 +17,38 @@ button { border: 1px solid #8b6732; background: #f0a63a; color: #191919; padding
 .summaryHead h2 { font-size: 18px; margin: 0 0 12px; }
 .summaryHead span { font-size: 12px; color: #9da5b4; }
 .summaryRows { display: grid; gap: 10px; }
-.summaryCard { padding: 12px; border: 1px solid #444d60; border-radius: 10px; background: #20242e; }
-.summaryCard strong { display: block; font-size: 16px; }
-.summaryCard .sub, .summaryCard .state { color: #adb6c7; font-size: 13px; margin-top: 3px; }
+.summaryCard { overflow: hidden; border: 1px solid #444d60; border-radius: 12px; background: #20242e; }
+.summaryToggle { width: 100%; display: block; text-align: left; padding: 12px; border: 0; border-radius: 0; background: transparent; color: #e6e8ee; }
+.summaryTitle { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.summaryTitle strong { font-size: 16px; }
+.summaryTitle .chevron { color: #f0a63a; font-size: 18px; }
+.summaryCard .sub, .summaryCard .state { display: block; color: #adb6c7; font-size: 12px; margin-top: 3px; }
 .summaryCard .state.hunting { color: #78d69d; }
-.summaryStats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.summaryStats div { background: #151820; border-radius: 6px; padding: 7px; font-size: 12px; }
-.summaryStats b { display: block; margin-top: 2px; font-size: 14px; }
+.miniBars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 10px; }
+.miniBars span, .metricTrack { display: block; height: 6px; border-radius: 20px; background: #343b4c; overflow: hidden; }
+.miniBars i, .metricTrack i { display: block; height: 100%; border-radius: inherit; }
+.life i { background: #e35c66; }.mana i { background: #5c9df0; }.levelXp i { background: #e9bd52; }
+.summaryStats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 12px 12px; }
+.summaryStats[hidden] { display: none; }
+.summaryMetric { min-width: 0; background: #151820; border-radius: 8px; padding: 9px; font-size: 12px; }
+.summaryMetric.levelXp { grid-column: 1 / -1; }
+.metricText { display: flex; justify-content: space-between; gap: 4px; align-items: baseline; }
+.metricText span { color: #abb5c7; }
+.metricText b { font-size: 14px; text-align: right; }
+.metricTrack { height: 8px; margin-top: 8px; }
+.summaryMetric .note { color: #adb6c7; font-size: 11px; margin-top: 3px; }
 #openAutoHunt { width: 100%; margin-top: 14px; }
+.galleryRows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.galleryCard { display: block; min-width: 0; width: 100%; padding: 5px; background: #20242e; border-color: #444d60; color: #e6e8ee; text-align: left; }
+.galleryCard img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #090b10; border-radius: 4px; }
+.galleryCard span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 5px 2px 1px; font-size: 12px; }
+#galleryDisconnect { width: 100%; margin-top: 14px; }
 button:disabled { opacity: .5; }
 .hint { color: #9da5b4; font-size: 12px; }
 #viewer { padding: 0; }
 .toolbar { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px; }
-#accounts { min-width: 60%; }
+#accounts { min-width: 0; flex: 1; }
+#backToGallery { flex: none; font-size: 12px; }
 #mode { font-size: 12px; color: #9da5b4; }
 #screenBox { height: min(68vh, 760px); background: #06070a; overflow: auto; }
 #screen { display: block; width: 100%; max-width: none; height: auto; margin: auto; touch-action: pan-x pan-y; user-select: none; }

@@ -24,10 +24,16 @@
     <div class="summaryHead"><h2>Personagens conectados</h2><span id="summaryTime"></span></div>
     <div id="summaryRows" class="summaryRows"></div>
     <button id="openAutoHunt" type="button" disabled>Abrir Auto Hunt no computador</button>
-    <p class="hint">O resumo mostra a última leitura de cada conta. Para configurar o Auto Hunt pelo celular, permita interação no computador.</p>
+    <p class="hint">Toque em um personagem para ver vida, mana, XP e valores por hora. Para configurar o Auto Hunt pelo celular, permita interação no computador.</p>
+  </section>
+  <section id="gallery" hidden>
+    <div class="summaryHead"><h2>Todas as telas</h2><span>Só visualização</span></div>
+    <p class="hint">Acompanhe todas as contas. Toque em uma tela para ampliá-la e, se o computador permitir, interagir.</p>
+    <div id="galleryRows" class="galleryRows"></div>
+    <button id="galleryDisconnect" type="button">Desconectar</button>
   </section>
   <section id="viewer" hidden>
-    <div class="toolbar"><select id="accounts" aria-label="Conta do jogo"></select><span id="mode">Só visualização</span></div>
+    <div class="toolbar"><button id="backToGallery" type="button" hidden>← Todas</button><select id="accounts" aria-label="Conta do jogo"></select><span id="mode">Só visualização</span></div>
     <div id="screenBox"><img id="screen" alt="Tela da conta selecionada"></div>
     <div class="zoomControls">
       <button id="zoomOut" type="button" aria-label="Diminuir imagem">−</button>
