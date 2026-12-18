@@ -8,8 +8,10 @@ const { webcrypto } = require('node:crypto');
 test('acesso remoto exige prova do código e controle explícito', async () => {
   const listeners = new Map();
   const nodes = Object.fromEntries(['remoteButton', 'remotePanel', 'remoteClose', 'remoteEnable', 'remoteControl',
-    'remoteCopy', 'remoteCode', 'remoteStatus', 'remoteQr'].map(id => [id, { checked: false, disabled: false, textContent: '', hidden: true }]));
+    'remoteCopy', 'remoteCode', 'remoteStatus', 'remoteQr', 'autoHuntToggle'].map(id => [id, { checked: false, disabled: false, textContent: '', hidden: true }]));
   let qrPixels = 0;
+  let openedAutoHunt = 0;
+  nodes.autoHuntToggle.click = () => { openedAutoHunt++; };
   nodes.remoteQr.getContext = () => ({ set fillStyle(_value) {}, fillRect: () => { qrPixels++; } });
   const calls = { enable: [], frame: 0, input: 0 };
   const timers = [];
@@ -49,7 +51,11 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
       }
     },
     document: { getElementById: id => nodes[id] },
-    cfg: { accounts: [{ id: 'a', name: 'A' }] },
+    cfg: { accounts: [{ id: 'a', name: 'A', password: 'nao-enviar' }] },
+    Chars: { record: () => ({ name: 'Arkanis', voc: 'Knight', level: 312, hp: 500,
+      hpMax: 1000, mp: 120, mpMax: 300, xpPct: 45.5, huntName: 'Reaper',
+      an: { durationMs: 3600000, experience: 5600000, lootValue: 200000, waste: 52000, at: Date.now() },
+      updated: Date.now() }) },
     panes: new Map([['a', { wv: { getWebContentsId: () => 1 } }]]),
     Peer, crypto: webcrypto, TextEncoder, setInterval: fn => { timers.push(fn); return 1; },
     setTimeout: () => 1, clearTimeout: () => {}, Date, Uint8Array
@@ -80,12 +86,28 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
   const signature = await webcrypto.subtle.sign('HMAC', key, new TextEncoder().encode(nonce + '|AA:BB:CC|DD:EE:FF'));
   await second.emit('data', { t: 'auth', mac: Buffer.from(signature).toString('hex') });
   assert.ok(second.sent.some(v => v.t === 'ready'));
+  const ready = second.sent.find(v => v.t === 'ready');
+  assert.equal(ready.view, 'screen');
+  assert.equal(ready.accounts.at(-1).id, '__app__');
+  const summary = second.sent.find(v => v.t === 'summary');
+  assert.equal(summary.rows[0].name, 'Arkanis');
+  assert.equal(summary.rows[0].level, 312);
+  assert.equal(summary.rows[0].xpH, 5600000);
+  assert.equal(summary.rows[0].profitH, 148000);
+  assert.equal(JSON.stringify(summary).includes('nao-enviar'), false);
+  await second.emit('data', { t: 'open-autohunt' });
+  assert.equal(openedAutoHunt, 0);
   await second.emit('data', { t: 'input', accountId: 'a', input: { kind: 'down', x: .5, y: .5 } });
   assert.equal(calls.input, 0);
   nodes.remoteControl.checked = true;
   await nodes.remoteControl.onchange({ target: nodes.remoteControl });
   await second.emit('data', { t: 'input', accountId: 'a', input: { kind: 'down', x: .5, y: .5 } });
   assert.equal(calls.input, 1);
+  await second.emit('data', { t: 'open-autohunt' });
+  assert.equal(openedAutoHunt, 1);
+  assert.equal(second.sent.at(-1).selected, '__app__');
+  await second.emit('data', { t: 'input', accountId: '__app__', input: { kind: 'down', x: .5, y: .5 } });
+  assert.equal(calls.input, 2);
   await timers[0]();
   assert.equal(calls.frame, 1);
   assert.ok(second.sent.some(v => v.t === 'chunk'));
