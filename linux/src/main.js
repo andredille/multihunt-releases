@@ -79,6 +79,8 @@ const remoteSizes = new Map();
 function remoteGame(accountId) {
   if (!remoteEnabled || License.state().status !== 'in') return null;
   const id = String(accountId || '');
+  // A janela do próprio MultiHunt dá acesso à configuração existente do Auto Hunt.
+  if (id === '__app__') return win && !win.isDestroyed() ? win.webContents : null;
   const account = loadConfig()?.accounts?.find(a => a.id === id && !a.suspended);
   if (!account) return null;
   const ses = session.fromPartition('persist:acc-' + id);
@@ -241,7 +243,7 @@ ipcMain.handle('remote:frame', async (e, accountId) => {
     const size = image.getSize();
     if (size.width < 1 || size.height < 1) return null;
     remoteSizes.set(String(accountId), size);
-    const width = Math.min(size.width, 800);
+    const width = Math.min(size.width, String(accountId) === '__app__' ? 1400 : 800);
     const scaled = width === size.width ? image : image.resize({ width });
     return { data: scaled.toJPEG(58).toString('base64'), width: size.width, height: size.height };
   } catch { return null; }
