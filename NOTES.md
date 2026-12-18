@@ -1,4 +1,4 @@
-MultiHunt 1.2.39.4 — novidades reunidas do ciclo tester
+MultiHunt 1.2.39.5 — novidades reunidas do ciclo tester
 
 1.2.38.1 — Saída antecipada da caçada
 O Auto Hunt pergunta por 10 segundos se você pediu a saída. Se confirmar, interrompe a configuração. Se responder que não ou não responder, tenta voltar à caçada. Registra a saída, o motivo e a decisão no diagnóstico.
@@ -20,3 +20,6 @@ O computador mostra um QR Code e o código para copiar. No Android, use a câmer
 
 1.2.39.4 — Resumo e Auto Hunt remoto
 No celular, a tela Resumo mostra nome, nível, vocação, vida, mana, progresso de XP, caçada, XP/h e lucro/h dos personagens conectados. Com a permissão de interação ativada no computador, abra e configure o Auto Hunt pela visualização da janela do MultiHunt. Use o zoom e alterne entre mover a tela e tocar nos controles.
+
+1.2.39.5 — Resumo visual e todas as telas
+O resumo remoto agora tem cards compactos que expandem ao toque, barras coloridas de vida, mana e XP e XP/h e lucro/h abreviados em K e KK. Em Telas, acompanhe todas as contas em miniaturas sem interação; toque em uma para abrir a tela individual e usar o controle permitido pelo computador. No Android, os botões do remoto e o leitor de QR Code ficam abaixo da barra de status.

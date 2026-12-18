@@ -233,7 +233,7 @@ ipcMain.handle('remote:enable', (e, options) => {
   if (!remoteEnabled) remoteSizes.clear();
   return true;
 });
-ipcMain.handle('remote:frame', async (e, accountId) => {
+ipcMain.handle('remote:frame', async (e, accountId, thumbnail = false) => {
   if (e.sender !== win?.webContents) return null;
   const wc = remoteGame(accountId);
   if (!wc) return null;
@@ -243,9 +243,9 @@ ipcMain.handle('remote:frame', async (e, accountId) => {
     const size = image.getSize();
     if (size.width < 1 || size.height < 1) return null;
     remoteSizes.set(String(accountId), size);
-    const width = Math.min(size.width, String(accountId) === '__app__' ? 1400 : 800);
+    const width = Math.min(size.width, thumbnail ? 480 : String(accountId) === '__app__' ? 1400 : 800);
     const scaled = width === size.width ? image : image.resize({ width });
-    return { data: scaled.toJPEG(58).toString('base64'), width: size.width, height: size.height };
+    return { data: scaled.toJPEG(thumbnail ? 42 : 58).toString('base64'), width: size.width, height: size.height };
   } catch { return null; }
 });
 ipcMain.handle('remote:input', async (e, accountId, input) => {
