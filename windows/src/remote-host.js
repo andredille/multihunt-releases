@@ -38,7 +38,12 @@
       const label = document.createElement('label');
       const toggle = document.createElement('input'); toggle.type = 'checkbox'; toggle.checked = device.control === true;
       toggle.onchange = async () => {
-        device.control = toggle.checked; await saveStored();
+        const previous = device.control;
+        device.control = toggle.checked;
+        if (!await saveStored()) {
+          device.control = previous; toggle.checked = previous;
+          status('Não foi possível salvar a permissão deste celular.'); return;
+        }
         if (currentDevice?.id === device.id) {
           await window.api.remote.enable({ enabled, control: canControl() });
           send({ t: 'ready', accounts: getAccounts(), selected, control: canControl(), view, gallery: true });
@@ -50,11 +55,16 @@
       row.append(info);
       const revoke = document.createElement('button'); revoke.type = 'button'; revoke.textContent = 'Revogar celular';
       revoke.onclick = async () => {
+        const previousDevices = stored.devices, previousSecret = stored.pairSecret;
         stored.devices = stored.devices.filter(d => d.id !== device.id);
-        if (currentDevice?.id === device.id) drop();
         stored.pairSecret = hex(bytes(24));
+        if (!await saveStored()) {
+          stored.devices = previousDevices; stored.pairSecret = previousSecret;
+          status('Não foi possível revogar este celular.'); return;
+        }
+        if (currentDevice?.id === device.id) drop();
         secret = unhex(stored.pairSecret);
-        await saveStored(); devicesUi();
+        devicesUi();
         if (enabled) {
           $r('remoteCode').textContent = peerId + ':' + stored.pairSecret;
           renderQr($r('remoteCode').textContent);
@@ -145,7 +155,7 @@
     await stop();
     if (!stored) stored = { peerId: 'multihunt-' + hex(bytes(16)), pairSecret: hex(bytes(24)), alwaysOn: false, devices: [] };
     peerId = stored.peerId; secret = unhex(stored.pairSecret);
-    if (!await saveStored()) status('Não foi possível salvar o pareamento neste computador.');
+    const savedOnDisk = await saveStored();
     enabled = true; control = false;
     $r('remoteEnable').checked = true; $r('remoteAlwaysOn').checked = stored.alwaysOn;
     $r('remoteControl').disabled = false; $r('remoteCopy').disabled = false; $r('remoteRotate').disabled = false;
@@ -154,7 +164,8 @@
     renderQr($r('remoteCode').textContent);
     status('Conectando ao serviço de encontro…');
     const p = peer = new Peer(peerId);
-    p.on('open', () => { if (peer === p) status('Pronto — aguardando o celular'); });
+    p.on('open', () => { if (peer === p) status(savedOnDisk
+      ? 'Pronto — aguardando o celular' : 'Sessão ativa; não foi possível salvar o acesso contínuo.'); });
     p.on('connection', c => { if (peer === p) accept(c); else c.close(); });
     p.on('error', err => {
       if (peer !== p) return;
@@ -205,7 +216,7 @@
             $r('remoteCode').textContent = peerId + ':' + stored.pairSecret;
             renderQr($r('remoteCode').textContent);
             send({ t: 'paired', peerId, id: currentDevice.id,
-              secret: currentDevice.secret, name: currentDevice.name });
+              secret: currentDevice.secret, name: 'MultiHunt ' + peerId.slice(-6).toUpperCase() });
           }
           else { stored.devices.pop(); stored.pairSecret = previousSecret; currentDevice = null; }
         } else if (saved) { saved.lastSeen = Date.now(); await saveStored(); }
@@ -280,8 +291,13 @@
     $r('remoteCopy').onclick = () => window.api.copyText($r('remoteCode').textContent);
     $r('remoteRotate').onclick = async () => {
       if (!stored) return;
-      stored.pairSecret = hex(bytes(24)); secret = unhex(stored.pairSecret);
-      await saveStored(); $r('remoteCode').textContent = peerId + ':' + stored.pairSecret;
+      const previous = stored.pairSecret;
+      stored.pairSecret = hex(bytes(24));
+      if (!await saveStored()) {
+        stored.pairSecret = previous; status('Não foi possível trocar o código.'); return;
+      }
+      secret = unhex(stored.pairSecret);
+      $r('remoteCode').textContent = peerId + ':' + stored.pairSecret;
       renderQr($r('remoteCode').textContent);
     };
     window.api.lic.onChange(st => {
