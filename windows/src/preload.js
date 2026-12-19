@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('api', {
   memoryStats: () => ipcRenderer.invoke('memory:stats'),
   remote: {
     enable: (options) => ipcRenderer.invoke('remote:enable', options),
+    stored: () => ipcRenderer.invoke('remote:stored'),
+    save: (value) => ipcRenderer.invoke('remote:save', value),
     frame: (accountId, thumbnail = false) => ipcRenderer.invoke('remote:frame', accountId, !!thumbnail),
     input: (accountId, input) => ipcRenderer.invoke('remote:input', accountId, input)
   },
