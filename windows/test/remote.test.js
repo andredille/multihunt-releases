@@ -12,6 +12,7 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
   nodes.remoteDevices.replaceChildren = () => {};
   nodes.remoteDevices.append = () => {};
   let savedState = null;
+  let activeEmail = 'teste@multihunt.local', licenseChange = null;
   let qrPixels = 0;
   let openedAutoHunt = 0;
   nodes.autoHuntToggle.click = () => { openedAutoHunt++; };
@@ -44,7 +45,7 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
       appReady: true,
       addEventListener: (name, fn) => listeners.set(name, fn),
       api: {
-        lic: { state: async () => ({ status: 'in' }), onChange: () => {} },
+        lic: { state: async () => ({ status: 'in', user: { email: activeEmail } }), onChange: cb => { licenseChange = cb; } },
         remote: {
           enable: async o => { calls.enable.push(o); return true; },
           stored: async () => savedState,
@@ -145,4 +146,15 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
   assert.equal(third.sent.find(v => v.t === 'ready').control, false);
   await third.emit('data', { t: 'input', accountId: 'a', input: { kind: 'down', x: .5, y: .5 } });
   assert.equal(calls.input, 2);
+  activeEmail = 'outra@multihunt.local';
+  licenseChange({ status: 'in', user: { email: activeEmail } });
+  await new Promise(setImmediate);
+  assert.equal(peers[0].destroyed, true);
+  nodes.remoteEnable.checked = true;
+  nodes.remoteEnable.onchange({ target: nodes.remoteEnable });
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(savedState.email, activeEmail);
+  assert.equal(savedState.devices.length, 0);
+  assert.notEqual(peers[1].id, peers[0].id);
 });

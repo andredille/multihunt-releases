@@ -55,15 +55,23 @@ app.on('child-process-gone', (_e, d) => { if (d.reason !== 'clean-exit' && d.rea
 
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
 const REMOTE_FILE = () => path.join(app.getPath('userData'), 'remote-trust.dat');
-function remoteStored() {
+function remoteAccounts() {
   try {
     const raw = fs.readFileSync(REMOTE_FILE(), 'utf8');
     const value = raw.startsWith('enc:')
       ? safeStorage.decryptString(Buffer.from(raw.slice(4), 'base64'))
       : process.platform === 'linux' && raw.startsWith('plain:') ? raw.slice(6) : '';
     const state = JSON.parse(value);
-    return state?.email === License.state().user?.email ? state : null;
-  } catch { return null; }
+    if (state?.accounts && typeof state.accounts === 'object' && !Array.isArray(state.accounts))
+      return state.accounts;
+    // Migra o único pareamento salvo pela versão tester anterior.
+    if (state?.email && state?.peerId) return { [String(state.email).toLowerCase()]: state };
+  } catch {}
+  return {};
+}
+function remoteStored() {
+  const email = String(License.state().user?.email || '').trim().toLowerCase();
+  return email ? remoteAccounts()[email] || null : null;
 }
 function saveRemoteStored(value) {
   const user = License.state().user;
@@ -74,9 +82,12 @@ function saveRemoteStored(value) {
   const devices = value.devices.map(d => ({ id: d.id, name: String(d.name || 'Celular').slice(0, 60),
     secret: d.secret, control: d.control === true, lastSeen: Number(d.lastSeen) || 0 }));
   if (devices.some(d => !hex(d.id, 32) || !hex(d.secret, 48))) return false;
-  const state = { email: user.email, peerId: value.peerId, pairSecret: value.pairSecret,
+  const email = String(user.email).trim().toLowerCase();
+  const state = { email, peerId: value.peerId, pairSecret: value.pairSecret,
     alwaysOn: value.alwaysOn === true, devices };
-  const json = JSON.stringify(state);
+  const accounts = remoteAccounts();
+  accounts[email] = state;
+  const json = JSON.stringify({ accounts });
   let data;
   if (safeStorage.isEncryptionAvailable() &&
       !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend?.() === 'basic_text'))

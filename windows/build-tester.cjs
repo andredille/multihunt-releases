@@ -4,7 +4,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const version = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim();
-if (version !== '1.2.40.1') throw new Error('Versão tester inválida');
+if (version !== '1.2.40.2') throw new Error('Versão tester inválida');
 const bundle = JSON.parse(fs.readFileSync(path.join(root, 'files', 'MultiHunt-1.2.40.bundle.json'), 'utf8'));
 if (bundle.version !== '1.2.40') throw new Error('Pacote base inesperado');
 for (const name of ['main.js', 'preload.js', 'index.html', 'remote-host.js', 'remote.css', 'peerjs.min.js', 'peerjs.LICENSE', 'qrcode.js', 'qrcode.LICENSE']) {
