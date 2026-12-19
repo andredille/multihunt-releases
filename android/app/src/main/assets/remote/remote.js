@@ -25,7 +25,7 @@
       const name = document.createElement('strong'); name.textContent = pair.name || 'MultiHunt';
       const connectButton = document.createElement('button'); connectButton.textContent = 'Conectar';
       connectButton.onclick = () => connectTarget({ ...pair, kind: 'saved' });
-      const forget = document.createElement('button'); forget.textContent = 'Esquecer';
+      const forget = document.createElement('button'); forget.textContent = 'Esquecer aqui';
       forget.onclick = () => {
         if (target?.id === pair.id) close(true);
         pairStore?.remove(pair.id); renderSaved();
@@ -181,7 +181,7 @@
     if (msg.t === 'error') { const message = String(msg.message || 'Conexão recusada'); close(true); status(message); return; }
     if (msg.t === 'paired') {
       const pair = { id: String(msg.id || ''), peerId: String(msg.peerId || ''),
-        secret: String(msg.secret || ''), name: 'MultiHunt no computador' };
+        secret: String(msg.secret || ''), name: String(msg.name || 'MultiHunt no computador').slice(0, 60) };
       if (pairStore?.save(JSON.stringify(pair))) { target = { ...pair, kind: 'saved' }; renderSaved(); }
       else status('Conectado, mas não foi possível salvar o computador.');
       return;
