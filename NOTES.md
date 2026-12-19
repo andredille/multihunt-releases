@@ -1,4 +1,4 @@
-MultiHunt 1.2.40.1 — novidades reunidas do ciclo tester
+MultiHunt 1.2.40.2 — novidades reunidas do ciclo tester
 
 1.2.38.1 — Saída antecipada da caçada
 O Auto Hunt pergunta por 10 segundos se você pediu a saída. Se confirmar, interrompe a configuração. Se responder que não ou não responder, tenta voltar à caçada. Registra a saída, o motivo e a decisão no diagnóstico.
@@ -26,3 +26,6 @@ O resumo remoto agora tem cards compactos que expandem ao toque, barras colorida
 
 1.2.40.1 — Computadores salvos e reconexão remota
 O Android guarda os computadores pareados por conta MultiHunt e tenta reconectar quando a rede cair ou a tela remota for aberta novamente. No computador, a opção “Manter disponível” reativa o remoto após abrir o app e entrar na conta. Cada celular aparece na lista para autorizar controle contínuo ou revogar o acesso. A visualização continua como permissão inicial; o computador precisa permanecer ligado e com o MultiHunt aberto.
+
+1.2.40.2 — Pareamento separado por conta
+O computador confere a conta MultiHunt antes de reativar ou salvar o acesso remoto. Ao trocar de conta, descarta o pareamento anterior da memória e carrega somente os celulares autorizados para a conta atual.
