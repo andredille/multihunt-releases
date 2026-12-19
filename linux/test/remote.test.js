@@ -8,7 +8,10 @@ const { webcrypto } = require('node:crypto');
 test('acesso remoto exige prova do código e controle explícito', async () => {
   const listeners = new Map();
   const nodes = Object.fromEntries(['remoteButton', 'remotePanel', 'remoteClose', 'remoteEnable', 'remoteControl',
-    'remoteCopy', 'remoteCode', 'remoteStatus', 'remoteQr', 'autoHuntToggle'].map(id => [id, { checked: false, disabled: false, textContent: '', hidden: true }]));
+    'remoteCopy', 'remoteRotate', 'remoteAlwaysOn', 'remoteDevices', 'remoteCode', 'remoteStatus', 'remoteQr', 'autoHuntToggle'].map(id => [id, { checked: false, disabled: false, textContent: '', hidden: true }]));
+  nodes.remoteDevices.replaceChildren = () => {};
+  nodes.remoteDevices.append = () => {};
+  let savedState = null;
   let qrPixels = 0;
   let openedAutoHunt = 0;
   nodes.autoHuntToggle.click = () => { openedAutoHunt++; };
@@ -44,13 +47,15 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
         lic: { state: async () => ({ status: 'in' }), onChange: () => {} },
         remote: {
           enable: async o => { calls.enable.push(o); return true; },
+          stored: async () => savedState,
+          save: async value => { savedState = JSON.parse(JSON.stringify(value)); return true; },
           frame: async (id, thumbnail) => { calls.frame++; calls.frames.push({ id, thumbnail }); return { data: 'aaaa', width: 10, height: 10 }; },
           input: async () => { calls.input++; return true; }
         },
         copyText: () => {}
       }
     },
-    document: { getElementById: id => nodes[id] },
+    document: { getElementById: id => nodes[id], createElement: () => ({ append() {}, textContent: '' }) },
     cfg: { accounts: [{ id: 'a', name: 'A', password: 'nao-enviar' }, { id: 'b', name: 'B' }] },
     Chars: { record: () => ({ name: 'Arkanis', voc: 'Knight', level: 312, hp: 500,
       hpMax: 1000, mp: 120, mpMax: 300, xpPct: 45.5, huntName: 'Reaper',
@@ -74,7 +79,7 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
   await first.emit('open');
   await timers[0]();
   assert.equal(calls.frame, 0);
-  await first.emit('data', { t: 'auth', mac: 'bad' });
+  await first.emit('data', { t: 'auth', kind: 'pair', mac: 'bad' });
   assert.equal(first.closed, true);
 
   const second = new Connection();
@@ -84,7 +89,9 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
   const secret = new Uint8Array(nodes.remoteCode.textContent.split(':')[1].match(/../g).map(x => parseInt(x, 16)));
   const key = await webcrypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const signature = await webcrypto.subtle.sign('HMAC', key, new TextEncoder().encode(nonce + '|AA:BB:CC|DD:EE:FF'));
-  await second.emit('data', { t: 'auth', mac: Buffer.from(signature).toString('hex') });
+  await second.emit('data', { t: 'auth', kind: 'pair', remember: true, mac: Buffer.from(signature).toString('hex') });
+  assert.equal(savedState.devices.length, 1);
+  assert.ok(second.sent.some(v => v.t === 'paired'));
   assert.ok(second.sent.some(v => v.t === 'ready'));
   const ready = second.sent.find(v => v.t === 'ready');
   assert.equal(ready.view, 'screen');
@@ -121,4 +128,21 @@ test('acesso remoto exige prova do código e controle explícito', async () => {
     { id: 'a', thumbnail: true }, { id: 'b', thumbnail: true }
   ]);
   assert.equal(second.sent.filter(v => v.t === 'frame').at(-1).accountId, 'b');
+  nodes.remoteControl.checked = false;
+  await nodes.remoteControl.onchange({ target: nodes.remoteControl });
+  await second.emit('close');
+  const savedDevice = savedState.devices[0];
+  const third = new Connection();
+  await peers[0].emit('connection', third);
+  await third.emit('open');
+  const savedNonce = third.sent.find(v => v.t === 'challenge').nonce;
+  const savedKey = await webcrypto.subtle.importKey('raw', Buffer.from(savedDevice.secret, 'hex'),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const savedSignature = await webcrypto.subtle.sign('HMAC', savedKey,
+    new TextEncoder().encode(savedNonce + '|AA:BB:CC|DD:EE:FF'));
+  await third.emit('data', { t: 'auth', kind: 'saved', id: savedDevice.id,
+    mac: Buffer.from(savedSignature).toString('hex') });
+  assert.equal(third.sent.find(v => v.t === 'ready').control, false);
+  await third.emit('data', { t: 'input', accountId: 'a', input: { kind: 'down', x: .5, y: .5 } });
+  assert.equal(calls.input, 2);
 });

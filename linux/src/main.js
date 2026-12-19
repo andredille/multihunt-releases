@@ -1,6 +1,6 @@
 // Processo principal do Electron: cria a janela, guarda a configuração
 // e cuida das sessões isoladas (uma "partition" por conta).
-const { app, BrowserWindow, ipcMain, session, shell, Menu, clipboard, webContents } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, Menu, clipboard, webContents, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const License = require('./license');
@@ -54,6 +54,43 @@ process.on('unhandledRejection', (e) => { Errors.report('main', e && (e.message 
 app.on('child-process-gone', (_e, d) => { if (d.reason !== 'clean-exit' && d.reason !== 'killed') Errors.report('main', `processo ${d.type} parou: ${d.reason}`, null, { exitCode: d.exitCode, name: d.name || null }); });
 
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
+const REMOTE_FILE = () => path.join(app.getPath('userData'), 'remote-trust.dat');
+function remoteStored() {
+  try {
+    const raw = fs.readFileSync(REMOTE_FILE(), 'utf8');
+    const value = raw.startsWith('enc:')
+      ? safeStorage.decryptString(Buffer.from(raw.slice(4), 'base64'))
+      : process.platform === 'linux' && raw.startsWith('plain:') ? raw.slice(6) : '';
+    const state = JSON.parse(value);
+    return state?.email === License.state().user?.email ? state : null;
+  } catch { return null; }
+}
+function saveRemoteStored(value) {
+  const user = License.state().user;
+  if (License.state().status !== 'in' || !user?.email || !value || typeof value !== 'object') return false;
+  const hex = (s, n) => typeof s === 'string' && new RegExp(`^[a-f0-9]{${n}}$`, 'i').test(s);
+  if (!/^multihunt-[a-f0-9]{32}$/i.test(value.peerId || '') || !hex(value.pairSecret, 48) ||
+      !Array.isArray(value.devices) || value.devices.length > 12) return false;
+  const devices = value.devices.map(d => ({ id: d.id, name: String(d.name || 'Celular').slice(0, 60),
+    secret: d.secret, control: d.control === true, lastSeen: Number(d.lastSeen) || 0 }));
+  if (devices.some(d => !hex(d.id, 32) || !hex(d.secret, 48))) return false;
+  const state = { email: user.email, peerId: value.peerId, pairSecret: value.pairSecret,
+    alwaysOn: value.alwaysOn === true, devices };
+  const json = JSON.stringify(state);
+  let data;
+  if (safeStorage.isEncryptionAvailable() &&
+      !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend?.() === 'basic_text'))
+    data = 'enc:' + safeStorage.encryptString(json).toString('base64');
+  else if (process.platform === 'linux') data = 'plain:' + json;
+  else return false;
+  try {
+    const file = REMOTE_FILE(), tmp = file + '.tmp';
+    fs.writeFileSync(tmp, data, { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmp, file);
+    fs.chmodSync(file, 0o600);
+    return true;
+  } catch { return false; }
+}
 const isSessionActive = ses => webContents.getAllWebContents().some(wc =>
   !wc.isDestroyed() && wc.getType() === 'webview' && wc.session === ses);
 
@@ -233,6 +270,8 @@ ipcMain.handle('remote:enable', (e, options) => {
   if (!remoteEnabled) remoteSizes.clear();
   return true;
 });
+ipcMain.handle('remote:stored', e => e.sender === win?.webContents && License.state().status === 'in' ? remoteStored() : null);
+ipcMain.handle('remote:save', (e, value) => e.sender === win?.webContents && saveRemoteStored(value));
 ipcMain.handle('remote:frame', async (e, accountId, thumbnail = false) => {
   if (e.sender !== win?.webContents) return null;
   const wc = remoteGame(accountId);

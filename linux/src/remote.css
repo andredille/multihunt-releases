@@ -9,3 +9,8 @@
 .remote-card #remoteQr { display: block; max-width: 100%; height: auto; margin: 12px auto; border: 8px solid #fff; border-radius: 8px; }
 .remote-card #remoteQr[hidden] { display: none; }
 .remote-card small { display: block; margin-top: 16px; color: #aeb5c4; line-height: 1.45; }
+.remote-card h3 { margin: 20px 0 8px; font-size: 15px; }
+.remote-device { padding: 10px; margin: 8px 0; border: 1px solid #3c4353; border-radius: 8px; background: #242936; }
+.remote-device strong { display: block; margin-bottom: 5px; }
+.remote-device label { margin: 6px 0; }
+.remote-device button { margin-top: 5px; }
