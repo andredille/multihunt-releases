@@ -197,13 +197,16 @@
     <section class="remote-card" role="dialog" aria-modal="true" aria-label="Acesso remoto">
       <div class="remote-head"><h2>MultiHunt Remoto</h2><button id="remoteClose" type="button" aria-label="Fechar">✕</button></div>
       <p>Veja as abas do Huntera pelo celular. O computador precisa continuar ligado e com o MultiHunt aberto.</p>
-      <label><input id="remoteEnable" type="checkbox"> Ativar acesso remoto nesta sessão</label>
-      <label><input id="remoteControl" type="checkbox" disabled> Permitir toques e arrastar no jogo</label>
+      <label><input id="remoteEnable" type="checkbox"> Ativar acesso remoto</label>
+      <label><input id="remoteAlwaysOn" type="checkbox"> Manter disponível ao abrir o MultiHunt (enquanto estiver logado)</label>
+      <label><input id="remoteControl" type="checkbox" disabled> Permitir toques e arrastar nesta sessão</label>
       <p id="remoteStatus" role="status">Desligado</p>
       <canvas id="remoteQr" width="264" height="264" hidden aria-label="QR Code para conectar o celular"></canvas>
       <p>Código de conexão:</p><code id="remoteCode">—</code>
       <button id="remoteCopy" type="button" disabled>Copiar código</button>
-      <small>Abra “Remoto” no MultiHunt do celular e leia o QR Code ou cole este código. Quem tiver o código poderá ver as abas; só terá controle se você permitir acima. Desative o acesso para encerrar a conexão.</small>
+      <button id="remoteRotate" type="button" disabled>Gerar outro código</button>
+      <h3>Celulares pareados</h3><div id="remoteDevices"></div>
+      <small>O QR Code conecta um celular novo. Celulares salvos podem voltar sem o código enquanto o remoto estiver ativo. Controle contínuo é autorizado separadamente para cada celular. Desative o acesso ou revogue o celular quando quiser. O computador precisa permanecer ligado e com o MultiHunt aberto.</small>
     </section>
   </div>
   <script src="gamestart.js"></script>
