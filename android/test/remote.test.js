@@ -28,6 +28,7 @@ test('celular prova o código sem transmiti-lo ao computador', async () => {
     remove: id => { const index = saved.findIndex(p => p.id === id); if (index >= 0) saved.splice(index, 1); return true; }
   };
   const peers = [];
+  const retries = [];
   class Emitter {
     constructor() { this.handlers = new Map(); }
     on(name, handler) { this.handlers.set(name, handler); }
@@ -52,7 +53,8 @@ test('celular prova o código sem transmiti-lo ao computador', async () => {
   const context = {
     document: { getElementById: id => nodes[id], createElement: () => node() },
     window: { addEventListener() {}, MultiHuntRemoteStore: store }, Peer, crypto: webcrypto, TextEncoder,
-    setInterval() {}, setTimeout: () => 1, clearTimeout() {}, Uint8Array, Date
+    setInterval() {}, setTimeout: (fn, delay) => { if (delay < 12000) retries.push(fn); return 1; },
+    clearTimeout() {}, Uint8Array, Date
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'remote', 'remote.js'), 'utf8'), context);
   nodes.connectButton.onclick();
@@ -113,7 +115,8 @@ test('celular prova o código sem transmiti-lo ao computador', async () => {
   assert.equal(nodes.summaryTab.hidden, true);
   assert.equal(nodes.viewer.hidden, false);
   await conn.emit('close');
-  nodes.savedComputers.children[0].children[1].onclick();
+  assert.equal(retries.length, 1);
+  retries.shift()();
   await peers[1].emit('open');
   const reconnected = peers[1].connection;
   await reconnected.emit('data', { t: 'challenge', nonce });
