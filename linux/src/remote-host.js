@@ -24,6 +24,8 @@
   let authenticated = false, view = 'screen', galleryIndex = 0;
   let stored = null, currentDevice = null;
   let peerRetry = null;
+  let loadToken = 0, loadPromise = Promise.resolve();
+  const accountEmail = state => String(state?.user?.email || '').trim().toLowerCase();
   const canControl = () => control || currentDevice?.control === true;
   async function saveStored() {
     if (!stored) return false;
@@ -149,11 +151,19 @@
     status('Desligado');
   }
   async function start() {
+    await loadPromise;
     const lic = await window.api.lic.state();
-    if (lic?.status !== 'in') { status('Entre na sua conta MultiHunt primeiro.'); $r('remoteEnable').checked = false; return; }
+    if (lic?.status !== 'in' || !accountEmail(lic)) {
+      status('Entre na sua conta MultiHunt primeiro.'); $r('remoteEnable').checked = false; return;
+    }
     if (typeof Peer !== 'function' || !crypto.subtle) { status('Controle remoto indisponível neste sistema.'); $r('remoteEnable').checked = false; return; }
     await stop();
-    if (!stored) stored = { peerId: 'multihunt-' + hex(bytes(16)), pairSecret: hex(bytes(24)), alwaysOn: false, devices: [] };
+    const current = await window.api.lic.state();
+    if (current?.status !== 'in' || accountEmail(current) !== accountEmail(lic)) return;
+    if (stored?.email && String(stored.email).toLowerCase() !== accountEmail(current)) stored = null;
+    if (!stored) stored = { email: accountEmail(current), peerId: 'multihunt-' + hex(bytes(16)),
+      pairSecret: hex(bytes(24)), alwaysOn: false, devices: [] };
+    stored.email = accountEmail(current);
     peerId = stored.peerId; secret = unhex(stored.pairSecret);
     const savedOnDisk = await saveStored();
     enabled = true; control = false;
@@ -272,12 +282,32 @@
     } catch {} finally { busy = false; }
   }
 
+  function loadStored() {
+    const token = ++loadToken;
+    loadPromise = (async () => {
+      const value = await window.api.remote.stored();
+      const lic = await window.api.lic.state();
+      if (token !== loadToken || lic?.status !== 'in') return;
+      if (value && String(value.email || '').toLowerCase() !== accountEmail(lic)) return;
+      stored = value; devicesUi();
+      $r('remoteAlwaysOn').checked = stored?.alwaysOn === true;
+      if (stored?.alwaysOn && !enabled) start().catch(() => stop());
+    })().catch(() => devicesUi());
+    return loadPromise;
+  }
   function setup() {
     $r('remoteButton').onclick = () => { $r('remotePanel').hidden = false; };
     $r('remoteClose').onclick = () => { $r('remotePanel').hidden = true; };
     $r('remoteEnable').onchange = e => { if (e.target.checked) start().catch(() => { status('Falha ao iniciar.'); stop(); }); else stop(true); };
     $r('remoteAlwaysOn').onchange = async e => {
-      if (!stored) stored = { peerId: 'multihunt-' + hex(bytes(16)), pairSecret: hex(bytes(24)), alwaysOn: false, devices: [] };
+      await loadPromise;
+      const lic = await window.api.lic.state();
+      if (lic?.status !== 'in' || !accountEmail(lic)) {
+        e.target.checked = false; status('Entre na sua conta MultiHunt primeiro.'); return;
+      }
+      if (stored?.email && String(stored.email).toLowerCase() !== accountEmail(lic)) stored = null;
+      if (!stored) stored = { email: accountEmail(lic), peerId: 'multihunt-' + hex(bytes(16)),
+        pairSecret: hex(bytes(24)), alwaysOn: false, devices: [] };
       stored.alwaysOn = e.target.checked;
       if (!await saveStored()) { stored.alwaysOn = false; e.target.checked = false; status('Não foi possível guardar o acesso contínuo.'); return; }
       if (stored.alwaysOn && !enabled) start().catch(() => stop());
@@ -301,18 +331,15 @@
       renderQr($r('remoteCode').textContent);
     };
     window.api.lic.onChange(st => {
-      if (st.status !== 'in') { stop(); stored = null; devicesUi(); }
-      else if (!stored) window.api.remote.stored().then(value => {
-        stored = value; devicesUi();
-        $r('remoteAlwaysOn').checked = stored?.alwaysOn === true;
-        if (stored?.alwaysOn && !enabled) start().catch(() => stop());
-      }).catch(() => {});
+      if (st.status !== 'in') { loadToken++; stop(); stored = null; devicesUi(); }
+      else {
+        if (stored?.email && String(stored.email).toLowerCase() !== accountEmail(st)) {
+          stop(); stored = null; devicesUi();
+        }
+        if (!stored) loadStored();
+      }
     });
-    window.api.remote.stored().then(value => {
-      stored = value; devicesUi();
-      $r('remoteAlwaysOn').checked = stored?.alwaysOn === true;
-      if (stored?.alwaysOn && !enabled) start().catch(() => stop());
-    }).catch(() => devicesUi());
+    loadStored();
     setInterval(frame, 900);
     setInterval(sendSummary, 5000);
     setInterval(() => { if (peer?.disconnected) try { peer.reconnect(); } catch {} }, 5000);
