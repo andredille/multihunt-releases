@@ -14,12 +14,21 @@ test('celular prova o código sem transmiti-lo ao computador', async () => {
     setAttribute(key, value) { this.attributes[key] = value; },
     removeAttribute() {}, getBoundingClientRect: () => ({ width: 100, height: 100, left: 0, top: 0 }) });
   const nodes = Object.fromEntries(['status', 'connect', 'viewer', 'screen', 'code', 'connectButton',
+    'savedComputers', 'rememberComputer',
     'accounts', 'mode', 'scrollUp', 'scrollDown', 'disconnect', 'text', 'sendText', 'screenBox',
     'remoteTabs', 'summaryTab', 'screenTab', 'summary', 'summaryRows', 'summaryTime',
     'openAutoHunt', 'zoomOut', 'zoomIn', 'navigate', 'gallery', 'galleryRows',
     'galleryDisconnect', 'backToGallery'].map(id => [id, node()]));
   nodes.code.value = code;
+  nodes.rememberComputer.checked = true;
+  const saved = [];
+  const store = {
+    list: () => JSON.stringify(saved),
+    save: json => { saved.push(JSON.parse(json)); return true; },
+    remove: id => { const index = saved.findIndex(p => p.id === id); if (index >= 0) saved.splice(index, 1); return true; }
+  };
   const peers = [];
+  const retries = [];
   class Emitter {
     constructor() { this.handlers = new Map(); }
     on(name, handler) { this.handlers.set(name, handler); }
@@ -43,8 +52,9 @@ test('celular prova o código sem transmiti-lo ao computador', async () => {
   }
   const context = {
     document: { getElementById: id => nodes[id], createElement: () => node() },
-    window: { addEventListener() {} }, Peer, crypto: webcrypto, TextEncoder,
-    setInterval() {}, Uint8Array, Date
+    window: { addEventListener() {}, MultiHuntRemoteStore: store }, Peer, crypto: webcrypto, TextEncoder,
+    setInterval() {}, setTimeout: (fn, delay) => { if (delay < 12000) retries.push(fn); return 1; },
+    clearTimeout() {}, Uint8Array, Date
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'remote', 'remote.js'), 'utf8'), context);
   nodes.connectButton.onclick();
@@ -61,6 +71,12 @@ test('celular prova o código sem transmiti-lo ao computador', async () => {
   const expected = Buffer.from(await webcrypto.subtle.sign('HMAC', key,
     new TextEncoder().encode(nonce + '|AA:BB:CC|DD:EE:FF'))).toString('hex');
   assert.equal(auth.mac, expected);
+  assert.equal(auth.kind, 'pair');
+  assert.equal(auth.remember, true);
+  await conn.emit('data', { t: 'paired', peerId: 'multihunt-' + 'a'.repeat(32),
+    id: 'c'.repeat(32), secret: 'd'.repeat(48) });
+  assert.equal(saved.length, 1);
+  assert.equal(nodes.savedComputers.children.length, 1);
   await conn.emit('data', { t: 'ready', selected: 'a', control: true, view: 'screen', gallery: true,
     accounts: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: '__app__', name: 'MultiHunt — Auto Hunt' }] });
   assert.equal(nodes.summary.hidden, false);
@@ -98,4 +114,16 @@ test('celular prova o código sem transmiti-lo ao computador', async () => {
     accounts: [{ id: 'a', name: 'A' }] });
   assert.equal(nodes.summaryTab.hidden, true);
   assert.equal(nodes.viewer.hidden, false);
+  await conn.emit('close');
+  assert.equal(retries.length, 1);
+  retries.shift()();
+  await peers[1].emit('open');
+  const reconnected = peers[1].connection;
+  await reconnected.emit('data', { t: 'challenge', nonce });
+  for (let i = 0; i < 50 && !reconnected.sent.some(x => x.t === 'auth'); i++)
+    await new Promise(resolve => setTimeout(resolve, 10));
+  const savedAuth = reconnected.sent.find(x => x.t === 'auth');
+  assert.equal(savedAuth.kind, 'saved');
+  assert.equal(savedAuth.id, 'c'.repeat(32));
+  assert.equal(savedAuth.remember, false);
 });
