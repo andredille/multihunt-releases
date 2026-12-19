@@ -10,6 +10,11 @@ input, select { border: 1px solid #555e70; background: #111319; color: #fff; pad
 #code { width: 100%; }
 button { border: 1px solid #8b6732; background: #f0a63a; color: #191919; padding: 7px 12px; font-weight: 600; }
 #connectButton { width: 100%; margin-top: 12px; }
+#savedComputers { display: grid; gap: 8px; }
+.savedComputer { padding: 10px; border: 1px solid #454d5e; border-radius: 9px; background: #222733; }
+.savedComputer strong { display: block; margin-bottom: 7px; }
+.savedComputer button { margin: 0 6px 0 0; }
+.savedComputer .forget { background: #313847; color: #e6e8ee; border-color: #5b6374; }
 #remoteTabs { display: flex; gap: 8px; padding: 10px 16px 0; }
 #remoteTabs button { flex: 1; background: #303746; color: #e6e8ee; border-color: #515b6e; }
 #remoteTabs button.active { background: #f0a63a; color: #191919; }

@@ -10,11 +10,13 @@
 <body>
   <header><strong>🖥 MultiHunt Remoto</strong><span id="status" role="status">Desconectado</span></header>
   <section id="connect">
-    <p>No MultiHunt do computador, abra <b>Remoto</b> e ative o acesso. Use <b>Ler QR Code</b> acima ou cole o código de conexão.</p>
+    <h2>Computadores salvos</h2><div id="savedComputers"></div>
+    <p>No MultiHunt do computador, abra <b>Remoto</b> e ative o acesso. Use <b>Ler QR Code</b> acima ou cole o código para adicionar um computador.</p>
     <label for="code">Código de conexão</label>
     <input id="code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole o código aqui">
+    <label><input id="rememberComputer" type="checkbox" checked> Salvar este computador para reconectar</label>
     <button id="connectButton">Conectar</button>
-    <p class="hint">O computador precisa continuar ligado. O código muda sempre que o acesso remoto é reativado.</p>
+    <p class="hint">O computador precisa continuar ligado e com o MultiHunt aberto. Se o dono ativar “Manter disponível”, este celular poderá reconectar sem ler outro QR Code.</p>
   </section>
   <nav id="remoteTabs" hidden aria-label="Visualização remota">
     <button id="summaryTab" type="button">Resumo</button>

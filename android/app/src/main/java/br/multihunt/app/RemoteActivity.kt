@@ -83,9 +83,12 @@ class RemoteActivity : AppCompatActivity() {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            addJavascriptInterface(RemotePairStore(this@RemoteActivity), "MultiHuntRemoteStore")
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest): WebResourceResponse? =
                     loader.shouldInterceptRequest(request.url)
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest): Boolean =
+                    request.url.host != "appassets.androidplatform.net"
             }
             loadUrl("https://appassets.androidplatform.net/assets/remote/index.html")
         }

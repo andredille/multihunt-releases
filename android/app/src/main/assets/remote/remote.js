@@ -9,12 +9,45 @@
   let view = 'summary', zoom = 1, navigate = true, firstReady = true;
   let galleryAvailable = false, galleryAccounts = [];
   const galleryImages = new Map(), galleryNodes = new Map(), expandedCards = new Set();
+  let target = null, retryTimer = null, retryDelay = 2000, manualClose = false;
+  const pairStore = window.MultiHuntRemoteStore;
+  function savedPairs() {
+    try { return JSON.parse(pairStore?.list() || '[]').filter(p =>
+      /^[a-f0-9]{32}$/.test(p.id) && /^multihunt-[a-f0-9]{32}$/.test(p.peerId) &&
+      /^[a-f0-9]{48}$/.test(p.secret)); } catch { return []; }
+  }
+  function renderSaved() {
+    const list = el('savedComputers'); list.replaceChildren();
+    const pairs = savedPairs().sort((a, b) => (b.lastConnected || 0) - (a.lastConnected || 0));
+    if (!pairs.length) { list.textContent = 'Nenhum computador salvo.'; return; }
+    for (const pair of pairs) {
+      const row = document.createElement('div'); row.className = 'savedComputer';
+      const name = document.createElement('strong'); name.textContent = pair.name || 'MultiHunt';
+      const connectButton = document.createElement('button'); connectButton.textContent = 'Conectar';
+      connectButton.onclick = () => connectTarget({ ...pair, kind: 'saved' });
+      const forget = document.createElement('button'); forget.textContent = 'Esquecer';
+      forget.onclick = () => {
+        if (target?.id === pair.id) close(true);
+        pairStore?.remove(pair.id); renderSaved();
+      };
+      row.append(name, connectButton, forget); list.append(row);
+    }
+  }
+  function scheduleRetry(message) {
+    if (manualClose || !target) return;
+    status(message + ' Reconectando…');
+    clearTimeout(retryTimer);
+    const delay = retryDelay;
+    retryDelay = Math.min(30000, Math.round(retryDelay * 1.7));
+    retryTimer = setTimeout(() => { if (target) connectTarget(target, true); }, delay);
+  }
 
   async function proof(secret, text) {
     const key = await crypto.subtle.importKey('raw', unhex(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     return hex(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text))));
   }
-  function close() {
+  function close(manual = false) {
+    if (manual) { manualClose = true; target = null; clearTimeout(retryTimer); retryTimer = null; }
     down = false; frame = null; selected = ''; control = false; view = 'summary'; zoom = 1; navigate = true; firstReady = true;
     galleryAvailable = false; galleryAccounts = []; galleryImages.clear(); galleryNodes.clear(); expandedCards.clear();
     if (conn) { try { conn.close(); } catch {} conn = null; }
@@ -133,18 +166,28 @@
     for (const id of galleryImages.keys()) if (!next.some(a => a.id === id)) galleryImages.delete(id);
     renderGallery();
   }
-  function receive(msg, secret) {
+  function receive(msg) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.t === 'challenge') {
       const pc = conn?.peerConnection;
       const hostFp = fp(pc?.remoteDescription?.sdp), clientFp = fp(pc?.localDescription?.sdp);
-      if (!/^[0-9a-f]{48}$/i.test(msg.nonce || '') || !hostFp || !clientFp) { status('Não foi possível autenticar a conexão.'); close(); return; }
-      proof(secret, msg.nonce + '|' + hostFp + '|' + clientFp)
-        .then(mac => send({ t: 'auth', mac })).catch(() => { status('Falha de autenticação.'); close(); });
+      if (!/^[0-9a-f]{48}$/i.test(msg.nonce || '') || !hostFp || !clientFp) { close(true); status('Não foi possível autenticar a conexão.'); return; }
+      proof(target.secret, msg.nonce + '|' + hostFp + '|' + clientFp)
+        .then(mac => send({ t: 'auth', mac, kind: target.kind, id: target.id,
+          remember: target.kind === 'pair' && target.remember, name: 'Celular Android' }))
+        .catch(() => { close(true); status('Falha de autenticação.'); });
       return;
     }
-    if (msg.t === 'error') { const message = String(msg.message || 'Conexão recusada'); close(); status(message); return; }
+    if (msg.t === 'error') { const message = String(msg.message || 'Conexão recusada'); close(true); status(message); return; }
+    if (msg.t === 'paired') {
+      const pair = { id: String(msg.id || ''), peerId: String(msg.peerId || ''),
+        secret: String(msg.secret || ''), name: 'MultiHunt no computador' };
+      if (pairStore?.save(JSON.stringify(pair))) { target = { ...pair, kind: 'saved' }; renderSaved(); }
+      else status('Conectado, mas não foi possível salvar o computador.');
+      return;
+    }
     if (msg.t === 'ready') {
+      retryDelay = 2000;
       control = !!msg.control;
       selected = String(msg.selected || '');
       galleryAvailable = !!msg.gallery;
@@ -195,23 +238,31 @@
       }
     }
   }
+  function connectTarget(next, retry = false) {
+    if (typeof Peer !== 'function' || !crypto.subtle) { status('Este WebView não oferece conexão remota.'); return; }
+    close();
+    target = next; manualClose = false;
+    status(retry ? 'Reconectando ao computador…' : 'Procurando o computador…');
+    const p = peer = new Peer();
+    p.on('open', () => {
+      if (peer !== p) return;
+      const c = conn = p.connect(next.peerId, { reliable: true });
+      const timeout = setTimeout(() => { if (conn === c && !c.open) { close(); scheduleRetry('Computador indisponível.'); } }, 12000);
+      c.on('open', () => { clearTimeout(timeout); status('Autenticando…'); });
+      c.on('data', msg => { if (conn === c) receive(msg); });
+      c.on('close', () => { clearTimeout(timeout); if (conn === c) { close(); scheduleRetry('Computador desconectado.'); } });
+      c.on('error', () => { clearTimeout(timeout); if (conn === c) { close(); scheduleRetry('Falha de conexão.'); } });
+    });
+    p.on('error', err => {
+      if (peer === p) { close(); scheduleRetry('Conexão indisponível: ' + String(err?.type || 'rede') + '.'); }
+    });
+  }
   function connect() {
     const value = el('code').value.trim();
     const match = /^(multihunt-[0-9a-f]{32}):([0-9a-f]{48})$/i.exec(value);
     if (!match) { status('Código inválido. Copie o código completo do computador.'); return; }
-    if (typeof Peer !== 'function' || !crypto.subtle) { status('Este WebView não oferece conexão remota.'); return; }
-    close(); status('Procurando o computador…');
-    const secret = match[2].toLowerCase();
-    const p = peer = new Peer();
-    p.on('open', () => {
-      if (peer !== p) return;
-      const c = conn = p.connect(match[1], { reliable: true });
-      c.on('open', () => status('Autenticando…'));
-      c.on('data', msg => { if (conn === c) receive(msg, secret); });
-      c.on('close', () => { if (conn === c) { close(); status('Computador desconectado.'); } });
-      c.on('error', () => { if (conn === c) { close(); status('Falha de conexão.'); } });
-    });
-    p.on('error', err => { if (peer === p) { close(); status('Não foi possível conectar: ' + String(err?.type || 'rede')); } });
+    connectTarget({ kind: 'pair', peerId: match[1].toLowerCase(),
+      secret: match[2].toLowerCase(), remember: el('rememberComputer').checked });
   }
   const point = event => {
     const box = el('screen').getBoundingClientRect();
@@ -230,14 +281,14 @@
   el('summaryTab').onclick = () => showView('summary');
   el('screenTab').onclick = () => showView(galleryAvailable ? 'gallery' : 'screen');
   el('backToGallery').onclick = () => showView('gallery');
-  el('galleryDisconnect').onclick = close;
+  el('galleryDisconnect').onclick = () => close(true);
   el('openAutoHunt').onclick = () => { if (control) send({ t: 'open-autohunt' }); };
   window.multihuntRemoteScannedCode = code => {
     if (typeof code !== 'string') return;
     el('code').value = code.trim();
     connect();
   };
-  el('disconnect').onclick = close;
+  el('disconnect').onclick = () => close(true);
   el('accounts').onchange = event => {
     selected = event.target.value; frame = null; send({ t: 'select', id: selected });
     setZoom(selected === '__app__' ? 2.5 : 1); setNavigate(selected === '__app__' || !control); showView('screen');
@@ -257,5 +308,8 @@
     el('text').value = '';
   };
   setInterval(() => send({ t: 'ping' }), 5000);
-  window.addEventListener('beforeunload', close);
+  renderSaved();
+  const last = savedPairs().sort((a, b) => (b.lastConnected || 0) - (a.lastConnected || 0))[0];
+  if (last) connectTarget({ ...last, kind: 'saved' });
+  window.addEventListener('beforeunload', () => close(true));
 })();
